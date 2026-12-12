@@ -598,11 +598,27 @@ Each user message comes with numbered excerpts from news articles that a search 
     placeQuestionBox();
   }
 
-  // The latest question, plus the one before when it's a short follow-up like "who else was there?"
+  // What to search for. A follow-up question ("where did he coach before that?") doesn't name what it's
+  // about, so it's searched together with the questions before it, back to the one that started the
+  // topic (three questions at most), plus the first sentence of the previous answer, which often holds
+  // the name a pronoun points to.
+  const REFERS = /\b(he|she|him|his|her|hers|they|them|their|theirs|it|its)\b|\b(that|this|there|then)\s*[?.!]*$/i;
+  const isFollowUp = (text) => text.split(/\s+/).length < 8 || REFERS.test(text);
   function retrievalQuery() {
     const asked = chatMessages.filter((m) => m.role === "user").map((m) => m.content);
     const last = asked[asked.length - 1];
-    return asked.length > 1 && last.split(/\s+/).length < 8 ? asked[asked.length - 2] + " " + last : last;
+    if (asked.length < 2 || !isFollowUp(last)) return last;
+    const parts = [last];
+    for (let i = asked.length - 2; i >= 0 && parts.length < 3; i--) {
+      parts.unshift(asked[i]);
+      if (!isFollowUp(asked[i])) break;  // reached the question that started this topic
+    }
+    const previous = [...chatMessages].reverse().find((m) => m.role === "assistant");
+    if (previous && !/^\s*not in the corpus/i.test(previous.content)) {
+      const first = previous.content.replace(/\s*\[(\d+|stopped)\]/g, "").split(/(?<=[.!?])\s+/)[0];
+      parts.splice(parts.length - 1, 0, first.split(/\s+/).slice(0, 40).join(" "));
+    }
+    return parts.join(" ");
   }
 
   const terms = (text) => new Set((text.toLowerCase().match(/[a-z0-9]+/g) || []).filter((w) => w.length > 2 && !STOPWORDS.has(w)));
@@ -833,7 +849,8 @@ Each user message comes with numbered excerpts from news articles that a search 
       const pieces = articles.map((a) => excerpt(a.paragraphs, query, CHAT_SETTINGS.excerptWords));
       cards.forEach((card, i) => markExcerpt(card, articles[i].paragraphs, pieces[i].ranges));
       turn.append(el("details", { class: "used" },
-        el("summary", { text: `${articles.length} article(s) found by the ${found.retriever} search` }), ...cards));
+        el("summary", { text: `${articles.length} article(s) found by the ${found.retriever} search` }),
+        el("div", { class: "meta", text: `Searched for: ${query}` }), ...cards));
       const t = found.test;  // a test question: show its reference answer for checking
       if (t) turn.append(el("div", { class: "note" + (t.answerable ? "" : " warn"), style: "margin-top:8px", text: t.answerable
         ? `Test question ${t.id}. Reference answer: ${t.answer} (correct articles at rank ${t.found_ranks.join(", ") || "none in the top 10"}, marked ✓ above)`
