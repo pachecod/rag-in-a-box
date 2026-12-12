@@ -37,6 +37,7 @@
   #tests { width:100%; }
   .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   #q { flex:1; min-width:240px; }
+  .primary.stop { background:#b03a2e; }
   .primary { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:7px 16px;
              font:inherit; cursor:pointer; }
   /* The question box and its Search/Send button: one framed bar in the accent color, so it stands
@@ -325,7 +326,29 @@ Each user message comes with numbered excerpts from news articles that a search 
     updateOptionsSummary();
   }
   for (const r of document.getElementsByName("mode")) r.addEventListener("change", () => setMode(r.value));
-  function go() { if (mode === "llm") sendChat(); else run(); }
+  function go() {
+    if (mode !== "llm") return run();
+    if (!chatBusy) { chatRun = sendChat(); return; }
+    if ($("q").value.trim()) interruptChat(); else stopChat();
+  }
+  // Stop the answer being written. What the model wrote so far is kept.
+  let chatAbort = null, chatRun = null;
+  function stopChat() { if (chatAbort) chatAbort.abort(); }
+  // A new question while an answer is being written: stop that answer, then answer the new question.
+  async function interruptChat() {
+    stopChat();
+    await chatRun;
+    chatRun = sendChat();
+  }
+  // While an answer is being written, the button reads Stop, or Send once there's a new question in the box.
+  function updateGoButton() {
+    if (!chatBusy) return;
+    const typed = $("q").value.trim() !== "";
+    $("go").textContent = typed ? "Send" : "Stop";
+    $("go").classList.toggle("stop", !typed);
+    $("go").title = typed ? "Stop this answer and ask the new question" : "Stop this answer (Esc)";
+  }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && chatBusy) stopChat(); });
   // The Options panel starts folded. Its heading opens and closes it; folded, it shows a one-line summary.
   function setOptionsOpen(open) {
     $("options").classList.toggle("open", open);
@@ -484,7 +507,9 @@ Each user message comes with numbered excerpts from news articles that a search 
     go();
   });
   $("q").addEventListener("input", () => { if ($("tests").value && $("tests").value !== $("q").value) $("tests").value = ""; });
-  $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  // Enter sends. During an answer, Enter with a new question interrupts; Enter in an empty box does nothing.
+  $("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && (!chatBusy || $("q").value.trim())) go(); });
+  $("q").addEventListener("input", updateGoButton);
   $("tag").addEventListener("keydown", (e) => { if (e.key === "Enter" && mode === "results") run(); });
   $("go").addEventListener("click", go);
   for (const id of ["retriever", "k", "timeaware", "category", "tag", "yfrom", "yto"])
@@ -666,11 +691,11 @@ Each user message comes with numbered excerpts from news articles that a search 
   }
 
   // Local models: any OpenAI-style server (Ollama, LM Studio, llama.cpp ...), streamed.
-  async function streamLocal(base, model, system, messages, onText) {
+  async function streamLocal(base, model, system, messages, onText, signal) {
     const server = CHAT_SETTINGS.localServers.find((s) => s.baseUrl.replace(/\/$/, "") === base);
-    if (server && server.api === "ollama") return streamOllama(base, model, system, messages, onText);
+    if (server && server.api === "ollama") return streamOllama(base, model, system, messages, onText, signal);
     const resp = await fetch(base + "/chat/completions", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json" }, signal,
       body: JSON.stringify({ model, stream: true, temperature: CHAT_SETTINGS.temperature,
         max_tokens: CHAT_SETTINGS.localMaxTokens, messages: [{ role: "system", content: system }, ...messages] }) });
     if (!resp.ok) throw new Error(`The local model server answered ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
@@ -692,9 +717,10 @@ Each user message comes with numbered excerpts from news articles that a search 
   }
 
   // Ollama's own chat API: unlike its OpenAI-style one, it takes the context size (num_ctx).
-  async function streamOllama(base, model, system, messages, onText) {
+  async function streamOllama(base, model, system, messages, onText, signal) {
+    // Stopping closes the connection, and Ollama then stops generating.
     const resp = await fetch(base.replace(/\/v1$/, "") + "/api/chat", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json" }, signal,
       body: JSON.stringify({ model, stream: true, messages: [{ role: "system", content: system }, ...messages],
         options: { num_ctx: CHAT_SETTINGS.localContextTokens, temperature: CHAT_SETTINGS.temperature,
                    num_predict: CHAT_SETTINGS.localMaxTokens } }) });
@@ -718,7 +744,7 @@ Each user message comes with numbered excerpts from news articles that a search 
 
   // Claude: Anthropic's JavaScript SDK, loaded only when a Claude model is used.
   let Anthropic = null;
-  async function streamClaude(modelId, system, messages, onText) {
+  async function streamClaude(modelId, system, messages, onText, signal) {
     const apiKey = $("claude-key").value.trim();
     if (!apiKey) throw new Error("Type your Anthropic API key above to use Claude.");
     if (!Anthropic) Anthropic = (await import("https://esm.sh/@anthropic-ai/sdk")).default;
@@ -731,12 +757,14 @@ Each user message comes with numbered excerpts from news articles that a search 
         // If Claude declines for safety reasons, Anthropic reruns the request on a fallback model it picks.
         betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
       });
+      signal.addEventListener("abort", () => stream.abort());
       for await (const event of stream)
         if (event.type === "content_block_delta" && event.delta.type === "text_delta") onText(event.delta.text);
       const final = await stream.finalMessage();
       if (final.stop_reason === "refusal") throw new Error("Claude declined to answer this question.");
       if (final.stop_reason === "max_tokens") onText("\n\n(The answer was cut off at the length limit.)");
     } catch (e) {
+      if (signal.aborted) throw e;
       if (e instanceof Anthropic.AuthenticationError) throw new Error("Anthropic didn't accept that API key.");
       if (e instanceof Anthropic.NotFoundError) throw new Error(`Anthropic doesn't recognise the model "${modelId}". Check CHAT_SETTINGS.`);
       if (e instanceof Anthropic.RateLimitError) throw new Error("Claude is rate limited right now. Try again in a minute.");
@@ -775,7 +803,10 @@ Each user message comes with numbered excerpts from news articles that a search 
     const modelId = $("model").value;
     if (!modelId) { $("model-status").textContent = "No model to use yet. Install one, then click Refresh list."; return; }
     const model = models.find((m) => m.id === modelId);
-    chatBusy = true; $("go").disabled = true; $("q").value = ""; $("tests").value = "";
+    chatBusy = true; $("q").value = ""; $("tests").value = "";
+    chatAbort = new AbortController();
+    const signal = chatAbort.signal;
+    $("go").textContent = "Stop"; $("go").classList.add("stop"); $("go").title = "Stop this answer (Esc)";
     if (chatMessages.length === 0) $("chat-log").replaceChildren();
     chatMessages.push({ role: "user", content: q });
     const asked = el("div", { class: "msg user" }, el("div", { class: "bubble", text: q }));
@@ -787,13 +818,14 @@ Each user message comes with numbered excerpts from news articles that a search 
     placeQuestionBox();
     following = true;
     followAnswer();
+    let answer = "";
     try {
       const k = Math.min(10, Math.max(1, parseInt($("k").value) || CHAT_SETTINGS.articles));
       const query = retrievalQuery();  // includes the previous question for short follow-ups
       const params = new URLSearchParams({ source: current, q: query, retriever: $("retriever").value,
         k, time_aware: $("timeaware").checked ? "1" : "0", category: $("category").value,
         tag: $("tag").value.trim(), year_from: $("yfrom").value, year_to: $("yto").value });
-      const resp = await fetch(API + "/api/search?" + params);
+      const resp = await fetch(API + "/api/search?" + params, { signal });
       const found = await resp.json();
       if (!resp.ok) throw new Error(found.error || "The search failed.");
       const articles = found.results;
@@ -808,21 +840,33 @@ Each user message comes with numbered excerpts from news articles that a search 
         : `Test question ${t.id} is unanswerable: the right reply is "Not in the corpus."` }));
       who.textContent = `Writing with ${model.name}...`;
       followAnswer();
-      let answer = "";
       const onText = (t) => { answer += t; renderAnswer(box, answer, cards, query); followAnswer(); };
       const system = SYSTEM_PROMPT.replace("{source}", sources[current].label);
       const local = !modelId.startsWith("anthropic|");
       const { messages, dropped } = modelMessages(articles, pieces, system,
         local ? CHAT_SETTINGS.localContextTokens - CHAT_SETTINGS.localMaxTokens : Infinity);
       box.textContent = "";
-      if (modelId.startsWith("anthropic|")) await streamClaude(modelId.split("|")[1], system, messages, onText);
-      else { const [, base, ...rest] = modelId.split("|"); await streamLocal(base, rest.join("|"), system, messages, onText); }
+      if (modelId.startsWith("anthropic|")) await streamClaude(modelId.split("|")[1], system, messages, onText, signal);
+      else { const [, base, ...rest] = modelId.split("|"); await streamLocal(base, rest.join("|"), system, messages, onText, signal); }
       if (!answer.trim()) throw new Error("The model returned an empty answer.");
       chatMessages.push({ role: "assistant", content: answer });
       who.textContent = `Written by ${model.name} from the articles below (added by this page, not the newsroom).` +
         (dropped ? ` The ${dropped === 1 ? "earliest exchange" : dropped + " earliest exchanges"} no longer fit in the model's memory and ${dropped === 1 ? "was" : "were"} left out.` : "");
       followAnswer();
     } catch (e) {
+      if (signal.aborted) {
+        if (answer.trim()) {
+          // Keep the partial answer, in the page and in the conversation, so follow-ups still make sense.
+          chatMessages.push({ role: "assistant", content: answer.trim() + " [stopped]" });
+          who.textContent = `Stopped. Written by ${model.name} up to that point, from the articles below.`;
+        } else {
+          chatMessages.pop();
+          box.className = "bubble";
+          box.textContent = "Stopped before the model wrote anything.";
+          who.textContent = "";
+        }
+        return;
+      }
       chatMessages.pop();  // drop the failed question so the conversation stays consistent
       box.className = "err";
       box.textContent = e.message === "Failed to fetch"
@@ -831,7 +875,9 @@ Each user message comes with numbered excerpts from news articles that a search 
       who.textContent = "";
     } finally {
       box.classList.remove("typing");
-      chatBusy = false; $("go").disabled = false; $("q").focus();
+      chatBusy = false; chatAbort = null;
+      $("go").textContent = mode === "llm" ? "Send" : "Search"; $("go").classList.remove("stop"); $("go").title = "";
+      $("q").focus();
     }
   }
 
