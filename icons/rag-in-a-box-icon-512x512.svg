@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="175 130 450 450" width="512" height="512">
+  <defs>
+    <!-- Gradients for cardboard box -->
+    <linearGradient id="boxFrontLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D4A77A"/>
+      <stop offset="100%" stop-color="#BA8B5C"/>
+    </linearGradient>
+    <linearGradient id="boxFrontRight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C29365"/>
+      <stop offset="100%" stop-color="#A67649"/>
+    </linearGradient>
+    <linearGradient id="boxInterior" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6E4B2C"/>
+      <stop offset="100%" stop-color="#8C6239"/>
+    </linearGradient>
+    <linearGradient id="flapLight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E3BC94"/>
+      <stop offset="100%" stop-color="#CCA072"/>
+    </linearGradient>
+    <linearGradient id="flapMid" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D8AE82"/>
+      <stop offset="100%" stop-color="#BE8F60"/>
+    </linearGradient>
+    <!-- Newspaper gradients -->
+    <linearGradient id="newsPaperMain" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F7F5EE"/>
+      <stop offset="60%" stop-color="#EAE5D8"/>
+      <stop offset="100%" stop-color="#D8D1C0"/>
+    </linearGradient>
+    <linearGradient id="newsPaperDrape" x1="0%" y1="0%" x2="100%" y2="80%">
+      <stop offset="0%" stop-color="#F2EFE6"/>
+      <stop offset="40%" stop-color="#DFD9C8"/>
+      <stop offset="100%" stop-color="#CBC3B0"/>
+    </linearGradient>
+    <!-- AI Glow Filter -->
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <!-- Drop Shadow -->
+    <filter id="dropShadow" x="-10%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#1A2634" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+
+  <!-- Main Icon Group -->
+  <g id="rag-in-a-box-icon" filter="url(#dropShadow)">
+    
+    <!-- Back Box Flaps -->
+    <!-- Back-Left Flap -->
+    <polygon points="400,205 245,275 190,220 345,150" fill="url(#flapLight)" stroke="#1E2D3D" stroke-width="4.5" stroke-linejoin="round"/>
+    <!-- Back-Right Flap -->
+    <polygon points="400,205 555,275 610,220 455,150" fill="url(#flapMid)" stroke="#1E2D3D" stroke-width="4.5" stroke-linejoin="round"/>
+
+    <!-- Box Interior Cavity -->
+    <polygon points="400,205 555,275 400,365 245,275" fill="url(#boxInterior)" stroke="#1E2D3D" stroke-width="4.5" stroke-linejoin="round"/>
+
+    <!-- AI Retrieval Nodes & Data Sparkles inside the right side of the box -->
+    <g id="ai-network" filter="url(#glow)">
+      <!-- Connection Lines -->
+      <line x1="465" y1="275" x2="505" y2="250" stroke="#5CE1E6" stroke-width="2.5" stroke-dasharray="3,2"/>
+      <line x1="505" y1="250" x2="525" y2="285" stroke="#5CE1E6" stroke-width="2.5"/>
+      <line x1="465" y1="275" x2="495" y2="305" stroke="#5CE1E6" stroke-width="2" opacity="0.8"/>
+      <line x1="505" y1="250" x2="480" y2="225" stroke="#5CE1E6" stroke-width="2" opacity="0.7"/>
+      <line x1="525" y1="285" x2="540" y2="260" stroke="#5CE1E6" stroke-width="1.8" opacity="0.6"/>
+      
+      <!-- Nodes -->
+      <circle cx="505" cy="250" r="5" fill="#A6F7FA"/>
+      <circle cx="465" cy="275" r="4" fill="#5CE1E6"/>
+      <circle cx="525" cy="285" r="4.5" fill="#A6F7FA"/>
+      <circle cx="480" cy="225" r="3.5" fill="#5CE1E6"/>
+      <circle cx="495" cy="305" r="3" fill="#5CE1E6"/>
+      
+      <!-- Data Particles -->
+      <rect x="445" y="215" width="3" height="3" fill="#A6F7FA" opacity="0.9"/>
+      <rect x="455" y="210" width="3" height="3" fill="#A6F7FA" opacity="0.7"/>
+      <rect x="450" y="225" width="3" height="3" fill="#5CE1E6" opacity="0.8"/>
+      <rect x="515" y="220" width="3.5" height="3.5" fill="#A6F7FA" opacity="0.9"/>
+      <rect x="528" y="232" width="3" height="3" fill="#5CE1E6" opacity="0.7"/>
+    </g>
+
+    <!-- Newspaper "Rag" Inside & Draped Over Front-Left Edge -->
+    <g id="newspaper-rag">
+      <!-- Secondary folded sheet behind main sheet -->
+      <path d="M 325,215 L 485,265 L 460,340 L 295,285 Z" fill="#D5CEBD" stroke="#1E2D3D" stroke-width="4" stroke-linejoin="round"/>
+      
+      <!-- Main Newspaper Sheet Emerging from Box -->
+      <path d="M 310,210 C 365,222 425,240 470,260 L 435,355 L 275,295 Z" fill="url(#newsPaperMain)" stroke="#1E2D3D" stroke-width="4" stroke-linejoin="round"/>
+
+      <!-- Masthead Text on the Newspaper Inside Box: "RAG in a Box" -->
+      <g transform="translate(328, 236) rotate(17.5)">
+        <line x1="0" y1="-16" x2="122" y2="-16" stroke="#1E2D3D" stroke-width="1.5"/>
+        <text x="61" y="-1" font-family="Georgia, 'Times New Roman', serif" font-weight="bold" font-size="16.5" fill="#1E2D3D" text-anchor="middle" letter-spacing="0.3">RAG in a Box</text>
+        <line x1="0" y1="5" x2="122" y2="5" stroke="#1E2D3D" stroke-width="1.5"/>
+        
+        <!-- Newspaper Columns & Photo Placeholder inside box -->
+        <!-- Left column lines -->
+        <line x1="0" y1="13" x2="55" y2="13" stroke="#5A6572" stroke-width="2.5"/>
+        <line x1="0" y1="20" x2="55" y2="20" stroke="#7A8490" stroke-width="2"/>
+        <line x1="0" y1="26" x2="55" y2="26" stroke="#7A8490" stroke-width="2"/>
+        <line x1="0" y1="32" x2="48" y2="32" stroke="#7A8490" stroke-width="2"/>
+        
+        <!-- Right photo block -->
+        <rect x="64" y="11" width="58" height="24" fill="#9AA3AD" rx="1"/>
+        <line x1="64" y1="41" x2="122" y2="41" stroke="#7A8490" stroke-width="2"/>
+        <line x1="64" y1="47" x2="115" y2="47" stroke="#7A8490" stroke-width="2"/>
+      </g>
+
+      <!-- Box Front Faces -->
+      <!-- Box Front-Left Face -->
+      <polygon points="245,275 400,365 400,535 245,445" fill="url(#boxFrontLeft)" stroke="#1E2D3D" stroke-width="4.5" stroke-linejoin="round"/>
+      <!-- Box Front-Right Face -->
+      <polygon points="400,365 555,275 555,445 400,535" fill="url(#boxFrontRight)" stroke="#1E2D3D" stroke-width="4.5" stroke-linejoin="round"/>
+
+      <!-- Left Side Folded Flap (Tucked under draped newspaper) -->
+      <polygon points="245,275 200,335 245,365" fill="url(#flapMid)" stroke="#1E2D3D" stroke-width="4.5" stroke-linejoin="round"/>
+
+      <!-- Front-Right Open Flap -->
+      <polygon points="400,365 555,275 605,335 450,425" fill="url(#flapLight)" stroke="#1E2D3D" stroke-width="4.5" stroke-linejoin="round"/>
+
+      <!-- Draped Newspaper "Rag" Hanging Over the Front-Left Edge of the Box -->
+      <!-- Secondary under-layer edge of the drape -->
+      <path d="M 385,356 C 378,385 372,425 362,462 L 348,454 C 358,418 364,380 370,348 Z" fill="#C7BFA9" stroke="#1E2D3D" stroke-width="4" stroke-linejoin="round"/>
+
+      <!-- Main Draped Newspaper Fold -->
+      <path d="M 272,292 C 315,310 355,332 392,358 C 374,352 358,365 352,395 C 346,425 340,455 332,475 C 292,455 252,432 215,412 C 232,382 246,342 256,312 C 260,300 265,294 272,292 Z" fill="url(#newsPaperDrape)" stroke="#1E2D3D" stroke-width="4.5" stroke-linejoin="round"/>
+
+      <!-- Newspaper Print Details on Draped Section -->
+      <g transform="translate(272, 315) rotate(28)">
+        <!-- Column 1 (Left) -->
+        <line x1="0" y1="0" x2="36" y2="0" stroke="#4A5562" stroke-width="3"/>
+        <line x1="0" y1="8" x2="36" y2="8" stroke="#6E7885" stroke-width="2"/>
+        <line x1="0" y1="15" x2="36" y2="15" stroke="#6E7885" stroke-width="2"/>
+        <line x1="0" y1="22" x2="32" y2="22" stroke="#6E7885" stroke-width="2"/>
+        
+        <!-- Photo block bottom left -->
+        <rect x="0" y="32" width="36" height="28" fill="#8C96A3" rx="1"/>
+        <line x1="0" y1="67" x2="36" y2="67" stroke="#6E7885" stroke-width="2"/>
+        <line x1="0" y1="74" x2="36" y2="74" stroke="#6E7885" stroke-width="2"/>
+        <line x1="0" y1="81" x2="28" y2="81" stroke="#6E7885" stroke-width="2"/>
+
+        <!-- Column 2 (Right) -->
+        <rect x="44" y="-2" width="44" height="32" fill="#8C96A3" rx="1"/>
+        <line x1="44" y1="38" x2="88" y2="38" stroke="#4A5562" stroke-width="2.5"/>
+        <line x1="44" y1="45" x2="88" y2="45" stroke="#6E7885" stroke-width="2"/>
+        <line x1="44" y1="52" x2="88" y2="52" stroke="#6E7885" stroke-width="2"/>
+        <line x1="44" y1="59" x2="84" y2="59" stroke="#6E7885" stroke-width="2"/>
+        <line x1="44" y1="66" x2="88" y2="66" stroke="#6E7885" stroke-width="2"/>
+        <line x1="44" y1="73" x2="88" y2="73" stroke="#6E7885" stroke-width="2"/>
+        <line x1="44" y1="80" x2="76" y2="80" stroke="#6E7885" stroke-width="2"/>
+      </g>
+
+      <!-- Subtle Crease Shading where paper bends over the box rim -->
+      <path d="M 258,312 C 298,332 335,352 365,372" fill="none" stroke="#1E2D3D" stroke-width="2" opacity="0.25"/>
+    </g>
+  </g>
+</svg>

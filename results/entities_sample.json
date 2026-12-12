@@ -1,0 +1,170 @@
+{
+ "american_stories_1925": {
+  "sample": 20,
+  "per_1000_words": {
+   "People": 20.402990748954505,
+   "Organizations": 20.656444050183755,
+   "Places": 14.57356482068179
+  },
+  "tag_recall": null,
+  "tags_checked": 0,
+  "example": {
+   "id": "10_1925-09-18_pna_sn89053204_00393343680_1925091801_0823",
+   "headline": "WORDS BIGGEST\n\nDIRICIBLE HERE\n\nGerman Predicts America VIII Construct Ship of Larger\n\nSize Than Shenandoah",
+   "entities": {
+    "People": [
+     [
+      "German Predicts America",
+      1
+     ],
+     [
+      "Larger Size Than Shenandoah BERLIN",
+      1
+     ],
+     [
+      "Eckener",
+      1
+     ]
+    ],
+    "Organizations": [
+     [
+      "Shenandoah",
+      2
+     ],
+     [
+      "WORDS",
+      1
+     ],
+     [
+      "BIGGEST",
+      1
+     ],
+     [
+      "faIsehOod",
+      1
+     ]
+    ],
+    "Places": [
+     [
+      "German",
+      2
+     ],
+     [
+      "Amer",
+      1
+     ],
+     [
+      "United States",
+      1
+     ],
+     [
+      "Germany",
+      1
+     ],
+     [
+      "Amsterdam",
+      1
+     ],
+     [
+      "Gwen",
+      1
+     ]
+    ]
+   }
+  }
+ },
+ "newshouse": {
+  "sample": 20,
+  "per_1000_words": {
+   "People": 18.399439740243203,
+   "Organizations": 12.542178646463361,
+   "Places": 9.486216336665182
+  },
+  "tag_recall": 0.7727272727272727,
+  "tags_checked": 66,
+  "example": {
+   "id": "newshouse_76915",
+   "headline": "Multiple women\u2019s basketball players receive All-Tournament Team honors",
+   "entities": {
+    "People": [
+     [
+      "Rice",
+      2
+     ],
+     [
+      "Academic",
+      2
+     ],
+     [
+      "Sports",
+      1
+     ],
+     [
+      "Alaina Rice",
+      1
+     ],
+     [
+      "Dyaisha Fair",
+      1
+     ],
+     [
+      "Iowa State",
+      1
+     ]
+    ],
+    "Organizations": [
+     [
+      "Orange",
+      2
+     ],
+     [
+      "NFL Syracuse",
+      1
+     ],
+     [
+      "Academic",
+      1
+     ],
+     [
+      "Soccer Team",
+      1
+     ],
+     [
+      "College Sports Communicators",
+      1
+     ],
+     [
+      "GPA",
+      1
+     ]
+    ],
+    "Places": [
+     [
+      "South Point",
+      2
+     ],
+     [
+      "DeVito",
+      2
+     ],
+     [
+      "Graduate",
+      1
+     ],
+     [
+      "Las Vegas",
+      1
+     ],
+     [
+      "Iowa",
+      1
+     ],
+     [
+      "Fair",
+      1
+     ]
+    ]
+   }
+  }
+ }
+}

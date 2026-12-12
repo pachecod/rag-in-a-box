@@ -1,0 +1,12 @@
+# The NewsHouse stories are not shared: run fetch_news.ipynb to download them.
+data/corpus/newshouse.jsonl
+data/raw/newshouse_posts.jsonl
+data/raw/newshouse_site.json
+
+# Saved embeddings: the notebook rebuilds them.
+data/cache/
+
+# System and editor files
+.DS_Store
+.ipynb_checkpoints/
+__pycache__/

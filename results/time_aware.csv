@@ -1,0 +1,17 @@
+source,retriever,time_aware,mrr,p@1
+american_stories_1925,hybrid,off,0.8967,0.85
+american_stories_1925,hybrid,on,0.8967,0.85
+american_stories_1925,tfidf,off,0.8625,0.8
+american_stories_1925,tfidf,on,0.8625,0.8
+american_stories_1925,bm25,off,0.7875,0.7
+american_stories_1925,bm25,on,0.7875,0.7
+american_stories_1925,dense,off,0.7642,0.65
+american_stories_1925,dense,on,0.7642,0.65
+newshouse,hybrid,off,0.7105,0.6
+newshouse,hybrid,on,0.9375,0.9
+newshouse,tfidf,off,0.8075,0.75
+newshouse,tfidf,on,0.95,0.9
+newshouse,bm25,off,0.8938,0.85
+newshouse,bm25,on,1.0,1
+newshouse,dense,off,0.6683,0.55
+newshouse,dense,on,0.8167,0.7

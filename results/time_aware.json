@@ -1,0 +1,279 @@
+{
+ "results": [
+  {
+   "source": "american_stories_1925",
+   "retriever": "hybrid",
+   "time_aware": "off",
+   "mrr": 0.8966666666666666,
+   "p@1": 0.85
+  },
+  {
+   "source": "american_stories_1925",
+   "retriever": "hybrid",
+   "time_aware": "on",
+   "mrr": 0.8966666666666666,
+   "p@1": 0.85
+  },
+  {
+   "source": "american_stories_1925",
+   "retriever": "tfidf",
+   "time_aware": "off",
+   "mrr": 0.8625,
+   "p@1": 0.8
+  },
+  {
+   "source": "american_stories_1925",
+   "retriever": "tfidf",
+   "time_aware": "on",
+   "mrr": 0.8625,
+   "p@1": 0.8
+  },
+  {
+   "source": "american_stories_1925",
+   "retriever": "bm25",
+   "time_aware": "off",
+   "mrr": 0.7875,
+   "p@1": 0.7
+  },
+  {
+   "source": "american_stories_1925",
+   "retriever": "bm25",
+   "time_aware": "on",
+   "mrr": 0.7875,
+   "p@1": 0.7
+  },
+  {
+   "source": "american_stories_1925",
+   "retriever": "dense",
+   "time_aware": "off",
+   "mrr": 0.7641666666666667,
+   "p@1": 0.65
+  },
+  {
+   "source": "american_stories_1925",
+   "retriever": "dense",
+   "time_aware": "on",
+   "mrr": 0.7641666666666667,
+   "p@1": 0.65
+  },
+  {
+   "source": "newshouse",
+   "retriever": "hybrid",
+   "time_aware": "off",
+   "mrr": 0.7104761904761905,
+   "p@1": 0.6
+  },
+  {
+   "source": "newshouse",
+   "retriever": "hybrid",
+   "time_aware": "on",
+   "mrr": 0.9375,
+   "p@1": 0.9
+  },
+  {
+   "source": "newshouse",
+   "retriever": "tfidf",
+   "time_aware": "off",
+   "mrr": 0.8075,
+   "p@1": 0.75
+  },
+  {
+   "source": "newshouse",
+   "retriever": "tfidf",
+   "time_aware": "on",
+   "mrr": 0.95,
+   "p@1": 0.9
+  },
+  {
+   "source": "newshouse",
+   "retriever": "bm25",
+   "time_aware": "off",
+   "mrr": 0.89375,
+   "p@1": 0.85
+  },
+  {
+   "source": "newshouse",
+   "retriever": "bm25",
+   "time_aware": "on",
+   "mrr": 1.0,
+   "p@1": 1
+  },
+  {
+   "source": "newshouse",
+   "retriever": "dense",
+   "time_aware": "off",
+   "mrr": 0.6683333333333333,
+   "p@1": 0.55
+  },
+  {
+   "source": "newshouse",
+   "retriever": "dense",
+   "time_aware": "on",
+   "mrr": 0.8166666666666667,
+   "p@1": 0.7
+  }
+ ],
+ "changes": [
+  {
+   "source": "newshouse",
+   "retriever": "hybrid",
+   "question_id": "nh01",
+   "rr_off": 0.14285714285714285,
+   "rr_on": 1.0
+  },
+  {
+   "source": "newshouse",
+   "retriever": "hybrid",
+   "question_id": "nh02",
+   "rr_off": 0.2,
+   "rr_on": 1.0
+  },
+  {
+   "source": "newshouse",
+   "retriever": "hybrid",
+   "question_id": "nh07",
+   "rr_off": 0.2,
+   "rr_on": 1.0
+  },
+  {
+   "source": "newshouse",
+   "retriever": "hybrid",
+   "question_id": "nh08",
+   "rr_off": 0.5,
+   "rr_on": 1.0
+  },
+  {
+   "source": "newshouse",
+   "retriever": "hybrid",
+   "question_id": "nh09",
+   "rr_off": 0.5,
+   "rr_on": 1.0
+  },
+  {
+   "source": "newshouse",
+   "retriever": "hybrid",
+   "question_id": "nh12",
+   "rr_off": 0.3333333333333333,
+   "rr_on": 0.5
+  },
+  {
+   "source": "newshouse",
+   "retriever": "hybrid",
+   "question_id": "nh19",
+   "rr_off": 0.0,
+   "rr_on": 0.25
+  },
+  {
+   "source": "newshouse",
+   "retriever": "hybrid",
+   "question_id": "nh20",
+   "rr_off": 0.3333333333333333,
+   "rr_on": 1.0
+  },
+  {
+   "source": "newshouse",
+   "retriever": "tfidf",
+   "question_id": "nh01",
+   "rr_off": 0.16666666666666666,
+   "rr_on": 1.0
+  },
+  {
+   "source": "newshouse",
+   "retriever": "tfidf",
+   "question_id": "nh02",
+   "rr_off": 0.2,
+   "rr_on": 1.0
+  },
+  {
+   "source": "newshouse",
+   "retriever": "tfidf",
+   "question_id": "nh12",
+   "rr_off": 0.3333333333333333,
+   "rr_on": 0.5
+  },
+  {
+   "source": "newshouse",
+   "retriever": "tfidf",
+   "question_id": "nh19",
+   "rr_off": 0.2,
+   "rr_on": 0.5
+  },
+  {
+   "source": "newshouse",
+   "retriever": "tfidf",
+   "question_id": "nh20",
+   "rr_off": 0.25,
+   "rr_on": 1.0
+  },
+  {
+   "source": "newshouse",
+   "retriever": "bm25",
+   "question_id": "nh02",
+   "rr_off": 0.125,
+   "rr_on": 1.0
+  },
+  {
+   "source": "newshouse",
+   "retriever": "bm25",
+   "question_id": "nh12",
+   "rr_off": 0.5,
+   "rr_on": 1.0
+  },
+  {
+   "source": "newshouse",
+   "retriever": "bm25",
+   "question_id": "nh20",
+   "rr_off": 0.25,
+   "rr_on": 1.0
+  },
+  {
+   "source": "newshouse",
+   "retriever": "dense",
+   "question_id": "nh01",
+   "rr_off": 0.5,
+   "rr_on": 1.0
+  },
+  {
+   "source": "newshouse",
+   "retriever": "dense",
+   "question_id": "nh02",
+   "rr_off": 0.0,
+   "rr_on": 1.0
+  },
+  {
+   "source": "newshouse",
+   "retriever": "dense",
+   "question_id": "nh08",
+   "rr_off": 0.3333333333333333,
+   "rr_on": 0.5
+  },
+  {
+   "source": "newshouse",
+   "retriever": "dense",
+   "question_id": "nh09",
+   "rr_off": 0.0,
+   "rr_on": 0.3333333333333333
+  },
+  {
+   "source": "newshouse",
+   "retriever": "dense",
+   "question_id": "nh12",
+   "rr_off": 0.3333333333333333,
+   "rr_on": 0.5
+  },
+  {
+   "source": "newshouse",
+   "retriever": "dense",
+   "question_id": "nh18",
+   "rr_off": 0.2,
+   "rr_on": 0.5
+  },
+  {
+   "source": "newshouse",
+   "retriever": "dense",
+   "question_id": "nh20",
+   "rr_off": 0.5,
+   "rr_on": 1.0
+  }
+ ]
+}

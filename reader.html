@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corpus reader</title>
+<style>
+  :root {
+    --bg: #fafaf8; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66;
+    --line: #e4e4df; --accent: #2f5d8a; --hover: #f1f3f6; --active: #e3ebf4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161616; --panel: #1e1e1e; --ink: #e8e8e4; --muted: #9a9a94;
+      --line: #2e2e2c; --accent: #8ab4e0; --hover: #262a30; --active: #2a3644;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--ink);
+    display: grid; grid-template-columns: minmax(280px, 380px) 1fr; grid-template-rows: auto 1fr;
+  }
+  header {
+    grid-column: 1 / -1; display: flex; gap: 12px; align-items: center;
+    padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  header .file { color: var(--muted); font-size: 13px; flex: 1; }
+  label.button {
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer;
+    font-size: 13px; background: var(--bg);
+  }
+  label.button:hover { background: var(--hover); }
+  input[type=file] { display: none; }
+  aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+  .search { padding: 10px; border-bottom: 1px solid var(--line); }
+  .search input {
+    width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--bg); color: var(--ink); font: inherit;
+  }
+  .count { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+  li { padding: 9px 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  li:hover { background: var(--hover); }
+  li.active { background: var(--active); }
+  li .h { font-weight: 500; }
+  li .m { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  main { overflow-y: auto; min-height: 0; }
+  article { max-width: 720px; margin: 0 auto; padding: 32px 28px 64px; }
+  article h2 { font-size: 26px; line-height: 1.25; margin: 0 0 10px; }
+  .meta { color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+  .meta a { color: var(--accent); word-break: break-all; }
+  .body { font-family: Georgia, "Times New Roman", serif; font-size: 17px; line-height: 1.65; margin-top: 22px; }
+  .body p { margin: 0 0 1em; }
+  .empty { color: var(--muted); padding: 48px 28px; text-align: center; }
+  .drop { outline: 3px dashed var(--accent); outline-offset: -8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Corpus reader</h1>
+  <span class="file" id="fileName">No file loaded</span>
+  <label class="button">Open a .jsonl file<input type="file" id="picker" accept=".jsonl,.json,.txt"></label>
+</header>
+<aside>
+  <div class="search">
+    <input id="search" type="search" placeholder="Search headlines" disabled>
+    <div class="count" id="count"></div>
+  </div>
+  <ul id="list"></ul>
+</aside>
+<main id="main">
+  <div class="empty" id="empty">
+    Open a corpus file from <code>data/corpus/</code>, or drag one onto this page.
+  </div>
+  <article id="article" hidden>
+    <h2 id="headline"></h2>
+    <div class="meta" id="byline"></div>
+    <div class="meta" id="details"></div>
+    <div class="meta" id="link"></div>
+    <div class="body" id="body"></div>
+  </article>
+</main>
+<script>
+  let articles = [];
+  let shown = [];
+  let activeId = null;
+  const $ = (id) => document.getElementById(id);
+
+  function parseJsonl(text) {
+    const out = [];
+    for (const line of text.split("\n")) {
+      if (!line.trim()) continue;
+      try { out.push(JSON.parse(line)); } catch (e) { /* skip a bad line */ }
+    }
+    return out;
+  }
+
+  function loadText(name, text) {
+    articles = parseJsonl(text).sort((a, b) =>
+      (b.date || "").localeCompare(a.date || "") || (a.headline || "").localeCompare(b.headline || ""));
+    $("fileName").textContent = `${name}: ${articles.length.toLocaleString()} articles`;
+    $("search").disabled = false;
+    $("search").value = "";
+    activeId = null;
+    $("article").hidden = true;
+    $("empty").hidden = false;
+    $("empty").textContent = "Choose a headline on the left.";
+    render();
+  }
+
+  function loadFile(file) {
+    if (!file) return;
+    file.text().then((text) => loadText(file.name, text));
+  }
+
+  function headlineOf(a) {
+    return (a.headline || "").replace(/\s+/g, " ").trim() || "(no headline)";
+  }
+
+  function render() {
+    const q = $("search").value.trim().toLowerCase();
+    shown = q ? articles.filter((a) => headlineOf(a).toLowerCase().includes(q)) : articles;
+    $("count").textContent = q
+      ? `${shown.length.toLocaleString()} of ${articles.length.toLocaleString()} articles`
+      : `${articles.length.toLocaleString()} articles, newest first`;
+    const list = $("list");
+    list.replaceChildren();
+    const frag = document.createDocumentFragment();
+    for (const a of shown) {
+      const li = document.createElement("li");
+      li.dataset.id = a.id;
+      if (a.id === activeId) li.className = "active";
+      const h = document.createElement("div");
+      h.className = "h";
+      h.textContent = headlineOf(a);
+      const m = document.createElement("div");
+      m.className = "m";
+      m.textContent = [a.date, a.topic].filter(Boolean).join(" · ");
+      li.append(h, m);
+      frag.append(li);
+    }
+    list.append(frag);
+  }
+
+  // Scanned papers break lines mid-paragraph and split words with a hyphen.
+  function paragraphs(text) {
+    return (text || "")
+      .replace(/(\w)-[ \t]*\n[ \t]*(\w)/g, "$1$2")
+      .split(/\n\s*\n/)
+      .map((p) => p.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+  }
+
+  function show(id) {
+    const a = articles.find((x) => x.id === id);
+    if (!a) return;
+    activeId = id;
+    for (const li of $("list").children) li.classList.toggle("active", li.dataset.id === id);
+    $("headline").textContent = headlineOf(a);
+    $("byline").textContent = a.byline || "";
+    const words = (a.body || "").split(/\s+/).filter(Boolean).length;
+    $("details").textContent = [a.date, a.newspaper, a.topic, `${words.toLocaleString()} words`, a.id]
+      .filter(Boolean).join(" · ");
+    const link = $("link");
+    link.replaceChildren();
+    if (a.url) {
+      const el = document.createElement("a");
+      el.href = a.url;
+      el.target = "_blank";
+      el.rel = "noopener";
+      el.textContent = a.url;
+      link.append(el);
+    }
+    const body = $("body");
+    body.replaceChildren(...paragraphs(a.body).map((t) => {
+      const p = document.createElement("p");
+      p.textContent = t;
+      return p;
+    }));
+    $("empty").hidden = true;
+    $("article").hidden = false;
+    $("main").scrollTop = 0;
+  }
+
+  $("picker").addEventListener("change", (e) => loadFile(e.target.files[0]));
+  $("search").addEventListener("input", render);
+  $("list").addEventListener("click", (e) => {
+    const li = e.target.closest("li");
+    if (li) show(li.dataset.id);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT" || !shown.length || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
+    e.preventDefault();
+    let i = shown.findIndex((a) => a.id === activeId);
+    i = e.key === "ArrowDown" ? Math.min(i + 1, shown.length - 1) : Math.max(i - 1, 0);
+    show(shown[i].id);
+    $("list").children[i]?.scrollIntoView({ block: "nearest" });
+  });
+  document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drop"); });
+  document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
+  document.addEventListener("drop", (e) => {
+    e.preventDefault();
+    document.body.classList.remove("drop");
+    loadFile(e.dataTransfer.files[0]);
+  });
+</script>
+</body>
+</html>

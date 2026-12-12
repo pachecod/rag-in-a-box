@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="../icons/rag-in-a-box-icon-512x512.svg">
+<title>RAG in a Box - A Newsroom Retrieval Augmented Generation Tool</title>
+<style>
+  :root { --bg:#fafaf8; --panel:#fff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e2e2dc;
+          --accent:#2f5d8a; --good:#2e8a5a; --warn:#b8742a; --info:#3b6ea8; --chip:#eef1f5; --bar:#9db7d3;
+          --src:#e2edf9; --src-line:#7fa7d6; --gen:#f8ebd6; --gen-line:#c98a3a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161616; --panel:#1f1f1f; --ink:#e8e8e4; --muted:#9a9a94; --line:#333;
+            --accent:#8ab4e0; --good:#5fbf8a; --warn:#e0a060; --info:#7fa9dc; --chip:#2a2f36; --bar:#4d6a8a;
+            --src:#1f3550; --src-line:#5d88bd; --gen:#45331b; --gen-line:#c98a3a; } }
+  * { box-sizing: border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  header { background:var(--panel); border-bottom:1px solid var(--line); }
+  .bar { max-width:1100px; margin:0 auto; padding:10px 20px; display:flex; align-items:center; gap:18px; }
+  .bar h1 { font-size:17px; margin:0; display:flex; align-items:center; gap:10px; }
+  .bar h1 img { width:40px; height:40px; flex:none; }
+  nav button { background:none; border:0; border-bottom:2px solid transparent; color:var(--muted);
+               font:inherit; padding:8px 4px; margin-right:10px; cursor:pointer; }
+  nav button.on { color:var(--ink); border-color:var(--accent); font-weight:600; }
+  .wrap { max-width:1100px; margin:0 auto; padding:20px 20px 64px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .tabs { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+  .tabs button { border:1px solid var(--line); background:var(--bg); color:var(--ink);
+                 padding:5px 14px; border-radius:999px; cursor:pointer; font:inherit; }
+  .tabs button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  label.f { display:block; font-size:12px; color:var(--muted); margin:8px 0 4px; }
+  select, input { font:inherit; color:var(--ink); background:var(--bg);
+                  border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+  #tests { width:100%; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  #q { flex:1; min-width:240px; }
+  .primary { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:7px 16px;
+             font:inherit; cursor:pointer; }
+  .opts { margin-top:10px; color:var(--muted); font-size:13px; display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
+  .opts select, .opts input { margin-left:4px; }
+  .link { background:none; border:0; color:var(--accent); cursor:pointer; font:inherit; padding:0; }
+  #status { color:var(--muted); margin:14px 2px 8px; min-height:1.5em; }
+  .note { border-left:3px solid var(--good); padding:6px 12px; margin:0 0 10px; background:var(--panel); }
+  .note.warn { border-color:var(--warn); } .note.info { border-color:var(--info); }
+  .note small { color:var(--muted); }
+  details.art { background:var(--panel); border:1px solid var(--line); border-radius:8px; margin:0 0 8px; padding:8px 12px; }
+  summary { cursor:pointer; }
+  summary .h { font-weight:600; }
+  .m, .meta { color:var(--muted); font-size:13px; }
+  .meta { margin:8px 0 4px; }
+  .meta a { color:var(--accent); }
+  .gold { color:var(--good); font-weight:700; }
+  .chips { margin:6px 0; display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+  .chip { background:var(--chip); border:0; border-radius:999px; padding:2px 9px; font:inherit;
+          font-size:12.5px; color:var(--ink); cursor:pointer; }
+  .chip.plain { cursor:default; }
+  .chip.src { background:var(--src); border:1px solid var(--src-line); }
+  .chip.gen { background:var(--gen); border:1px dashed var(--gen-line); }
+  .key { display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; font-size:12.5px; color:var(--muted); margin:12px 2px 0; }
+  .key .chip { margin-right:6px; }
+  .hbar .fill.src { background:var(--src-line); } .hbar .fill.gen { background:var(--gen-line); }
+  .lab { font-size:12px; color:var(--muted); margin-right:2px; }
+  .body { font-family:Georgia, "Times New Roman", serif; font-size:16.5px; line-height:1.65; max-width:44em; margin-top:10px; }
+  .body p { margin:0 0 .9em; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(330px, 1fr)); gap:16px; }
+  .card h2 { font-size:17px; margin:0 0 4px; } .card h3 { font-size:13.5px; margin:16px 0 6px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:8px; }
+  .stat { background:var(--bg); border-radius:8px; padding:8px; }
+  .stat b { display:block; font-size:18px; } .stat span { color:var(--muted); font-size:12px; }
+  .hbar { display:grid; grid-template-columns:120px 1fr 44px; gap:6px; align-items:center; font-size:12.5px; margin:2px 0; }
+  .hbar div.t { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hbar .fill { height:10px; background:var(--bar); border-radius:3px; }
+  .hbar .n { color:var(--muted); text-align:right; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:500; } td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .wide { grid-column:1 / -1; }
+  .muted { color:var(--muted); font-size:13px; }
+  /* chat */
+  #chat-log { margin-top:16px; }
+  #chat-log:empty { display:none; }
+  .msg { margin:0 0 14px; }
+  .msg.user .bubble { background:var(--accent); color:#fff; margin-left:auto; max-width:75%; width:fit-content;
+                      padding:8px 14px; border-radius:14px 14px 4px 14px; }
+  .msg.bot .bubble { background:var(--panel); border:1px solid var(--line); border-left:3px dashed var(--gen-line);
+                     padding:10px 14px; border-radius:4px 14px 14px 14px; max-width:52em; }
+  .bubble p { margin:0 0 .7em; } .bubble p:last-child { margin-bottom:0; }
+  .cite { background:var(--gen); border:1px solid var(--gen-line); border-radius:4px; padding:0 4px;
+          font:inherit; font-size:12px; color:var(--ink); cursor:pointer; vertical-align:1px; }
+  .msg .who { font-size:12px; color:var(--muted); margin:4px 2px; }
+  .msg details.used { margin-top:6px; } .msg details.used > summary { font-size:13px; color:var(--muted); }
+  .msg details.used details.art { margin-top:6px; }
+  .err { border-left:3px solid #c0392b; padding:6px 12px; background:var(--panel); }
+  .settings { margin-top:18px; }
+  .modes .optlink { margin-left:auto; }
+  .optlink { color:var(--accent); text-decoration:none; font-size:14px; white-space:nowrap; }
+  .optlink:hover { text-decoration:underline; }
+  .opthead { display:flex; align-items:baseline; gap:12px; margin-bottom:6px; }
+  .opthead h2 { font-size:16px; margin:0; }
+  .opthead .optlink { margin-left:auto; }
+  /* Once a chat has started, the question box sits under the conversation, inside a panel of its own. */
+  #chat-input { margin-top:14px; }
+  #chat-input:empty { display:none; }
+  .modes { margin:2px 0 10px; }
+  .modes { display:flex; gap:22px; flex-wrap:wrap; margin:4px 0 6px; font-size:14px; }
+  .modes label { cursor:pointer; }
+  .sent.seen { background:color-mix(in srgb, var(--gen) 70%, transparent); border-radius:2px; }
+  .sent.hit { background:var(--gen); outline:2px solid var(--gen-line); outline-offset:1px; border-radius:2px; animation:flash 1.2s ease-out; }
+  .meta .sent { font-size:12px; padding:0 3px; animation:none; }
+  @keyframes flash { 0% { outline-color:transparent; box-shadow:0 0 0 6px var(--gen-line); } 100% { box-shadow:0 0 0 0 transparent; } }
+  .typing::after { content:"▍"; animation:blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <h1><img src="../icons/rag-in-a-box-ocon-small.png" alt="">RAG in a Box - A Newsroom Retrieval Augmented Generation Tool</h1>
+  <nav><button id="nav-search" class="on">Search</button><button id="nav-overview">Overview</button></nav>
+</div></header>
+<div class="wrap" id="view-search">
+  <div class="panel" id="top">
+    <div class="tabs" id="tabs"></div>
+    <div class="modes">
+      <label><input type="radio" name="mode" value="llm" checked> Answer with a large language model</label>
+      <label><input type="radio" name="mode" value="results"> Show matching articles only</label>
+      <a href="#options" class="optlink" id="to-options">Options ↓</a>
+    </div>
+    <div id="qslot">
+      <div class="row" id="qrow">
+        <input id="q" type="text" placeholder="Type a question and press Enter">
+        <button id="go" class="primary">Search</button>
+      </div>
+    </div>
+  </div>
+  <div id="results-area">
+    <div id="status"></div>
+    <div id="out"></div>
+  </div>
+  <div id="chat-area" hidden>
+    <div id="chat-log"></div>
+    <div id="chat-input" class="panel"></div>
+  </div>
+  <div class="panel settings" id="options">
+    <div class="opthead"><h2>Options</h2><a href="#top" class="optlink" id="to-top">↑ Back to the question</a></div>
+    <div id="llm-opts" hidden>
+      <div class="opts" style="margin-top:0">
+        <span>Model <select id="model" style="max-width:420px"></select></span>
+        <button class="link" id="refresh-models">Refresh list</button>
+        <button class="link" id="new-chat">New conversation</button>
+      </div>
+      <div class="opts" id="claude-key-row" hidden>
+        <span>Anthropic API key <input id="claude-key" type="password" autocomplete="off" placeholder="sk-ant-..." style="width:320px"></span>
+        <span>Kept only in this browser. Claude runs in Anthropic's cloud: the question and excerpts are sent there.</span>
+      </div>
+      <div class="muted" id="model-status" style="margin-top:6px"></div>
+    </div>
+    <label class="f" for="tests">Test questions</label>
+    <select id="tests"></select>
+    <div class="opts">
+      <span>Retriever <select id="retriever">
+        <option value="hybrid">hybrid</option><option value="tfidf">tfidf</option>
+        <option value="bm25">bm25</option><option value="dense">dense</option></select></span>
+      <span><span id="k-label">Results</span> <input id="k" type="number" min="1" max="10" value="3" style="width:60px"></span>
+      <label><input id="timeaware" type="checkbox" checked> Time-aware</label>
+    </div>
+    <div class="opts">
+      <span>Category <select id="category"></select></span>
+      <span>Tag <input id="tag" list="taglist" placeholder="any" style="width:170px"><datalist id="taglist"></datalist></span>
+      <span>Years <select id="yfrom"></select> to <select id="yto"></select></span>
+      <button class="link" id="clear">Clear filters</button>
+    </div>
+  </div>
+  <div class="key" id="key-ask"></div>
+</div>
+<div class="wrap" id="view-overview" hidden>
+  <div class="key" id="key-overview" style="margin:0 2px 14px"></div>
+  <div id="overview" class="grid"></div>
+</div>
+<script>
+  // =====================================================================
+  // CHAT SETTINGS: edit these to change which language models the page can answer with.
+  // Reload the page after editing; the notebook doesn't need to restart.
+  // =====================================================================
+  const CHAT_SETTINGS = {
+    // Programs on this computer that serve the OpenAI-style chat API. The model list shows
+    // every model each running server has, so installing a model (for example
+    // `ollama pull mistral`) adds it to the list. Nothing leaves the computer.
+    localServers: [
+      { name: "Ollama",    baseUrl: "http://127.0.0.1:11434/v1" },
+      { name: "LM Studio", baseUrl: "http://127.0.0.1:1234/v1" },   // turn on CORS in LM Studio's server settings
+      { name: "llama.cpp", baseUrl: "http://127.0.0.1:8080/v1" },
+    ],
+    // Claude models (Anthropic's cloud). Each needs an API key, typed into the page.
+    claudeModels: [
+      { id: "claude-opus-5-5", label: "Claude Opus 5.5", effort: "medium", maxTokens: 16000 },
+    ],
+    defaultModel: "llama3.1:8b",  // the model name picked first, if it's available
+    retriever: "bm25",            // the retriever that finds the articles for each answer
+    articles: 5,                  // how many articles the model gets for each answer
+    excerptWords: 350,            // words from each article: its opening plus the best-matching part
+    temperature: 0.2,             // local models only: lower means more literal answers
+    localMaxTokens: 1024,         // local models only: longest answer
+  };
+
+  // The instructions the model gets with every message. {source} becomes the archive's name.
+  const SYSTEM_PROMPT = `You are the research assistant in RAG in a Box, a tool for searching a newsroom's story archive. The archive being searched is: {source}.
+
+Each user message comes with numbered excerpts from news articles that a search engine retrieved for it. Answer using only those excerpts:
+- Cite the excerpts you rely on with their numbers in square brackets, like [2] or [1][3].
+- If the excerpts do not contain the answer, reply "Not in the corpus." and then say in one sentence what the excerpts do cover. Do not answer from general knowledge, even if you know the answer.
+- If excerpts disagree, or the answer depends on when an article was written, say so and give the dates.
+- Some archives are OCR scans of old newspapers with scanning errors; read past obvious misspellings.
+- Keep answers short, a few sentences, unless the user asks for more detail.`;
+  // =====================================================================
+
+  // The order of the source buttons; the first is selected when the page opens.
+  // Sources the notebook has that aren't listed here come after these.
+  const SOURCE_ORDER = ["newshouse", "american_stories_1925"];
+
+  const $ = (id) => document.getElementById(id);
+  // Served by the notebook, the page calls its own address. Opened as a file, it calls the notebook directly.
+  const API = location.protocol === "file:" ? "http://127.0.0.1:8664" : "";
+  let sources = {}, current = null, overview = null;
+
+  function el(tag, props = {}, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
+      else if (k === "style") e.style.cssText = v; else e[k] = v;
+    }
+    for (const kid of kids) if (kid !== null && kid !== undefined && kid !== false) e.append(kid);
+    return e;
+  }
+  const KEY_SRC = "From the source: was included with downloaded content.";
+  const KEY_GEN = "Added by this notebook: 1925 topic rules, section classifier, named entities, reprint matching";
+  function key(id) {
+    $(id).replaceChildren(
+      el("span", {}, el("span", { class: "chip plain src", text: "label" }), KEY_SRC),
+      el("span", {}, el("span", { class: "chip plain gen", text: "label" }), KEY_GEN));
+  }
+  key("key-ask");
+  key("key-overview");
+  // Whether a source's categories came from the newsroom ("src") or from this notebook's rules ("gen").
+  const catOrigin = (name) => sources[name] && sources[name].categories_from === "newsroom" ? "src" : "gen";
+  const fmt = (x, d = 3) => (x === null || x === undefined) ? "–" : Number(x).toFixed(d);
+  const pct = (x) => (100 * x).toFixed(1) + "%";
+
+  // ---------------------------------------------------------------- views
+  function show(view) {
+    for (const v of ["search", "overview"]) {
+      $("view-" + v).hidden = view !== v;
+      $("nav-" + v).classList.toggle("on", view === v);
+    }
+    if (view === "overview" && !overview) loadOverview();
+  }
+  $("nav-search").onclick = () => show("search");
+  $("nav-overview").onclick = () => show("overview");
+
+  // ---------------------------------------------------------------- mode
+  // "results": show the matching articles. "llm": a language model answers from them, as a chat.
+  let mode = "results";
+  // Each mode remembers its own retriever and number of articles.
+  const modeOpts = { results: { k: 3, retriever: "hybrid" },
+                     llm: { k: CHAT_SETTINGS.articles, retriever: CHAT_SETTINGS.retriever } };
+  function setMode(m) {
+    if (m === mode) return;
+    modeOpts[mode] = { k: $("k").value, retriever: $("retriever").value };
+    mode = m;
+    const llm = m === "llm";
+    $("k").value = modeOpts[m].k;
+    $("retriever").value = modeOpts[m].retriever;
+    $("llm-opts").hidden = !llm;
+    $("results-area").hidden = llm;
+    $("chat-area").hidden = !llm;
+    document.body.classList.toggle("chatting", llm);
+    placeQuestionBox();
+    $("k-label").textContent = llm ? "Articles" : "Results";
+    $("go").textContent = llm ? "Send" : "Search";
+    $("q").placeholder = llm ? "Ask about the archive and press Enter" : "Type a question and press Enter";
+    for (const r of document.getElementsByName("mode")) r.checked = r.value === m;
+    if (llm && !modelsLoaded) loadModels();
+    if (llm && !chatMessages.length) newChat();
+  }
+  for (const r of document.getElementsByName("mode")) r.addEventListener("change", () => setMode(r.value));
+  function go() { if (mode === "llm") sendChat(); else run(); }
+  $("to-options").addEventListener("click", (e) => {
+    e.preventDefault();
+    window.scrollTo({ top: $("options").getBoundingClientRect().top + window.scrollY - 12, behavior: "smooth" });
+  });
+  $("to-top").addEventListener("click", (e) => {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    $("q").focus({ preventScroll: true });
+  });
+
+  // ---------------------------------------------------------------- ask
+  function option(value, text) { return el("option", { value, text }); }
+
+  function pickSource(name) {
+    current = name;
+    const s = sources[name];
+    for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.name === name);
+    $("tests").replaceChildren(option("", "Type your own question, or pick a test question"),
+      ...s.questions.map((q) => option(q.question, `${q.id}: ${q.question}${q.answerable ? "" : "  (unanswerable)"}`)));
+    $("category").replaceChildren(option("", "any"), ...s.categories.map(([c, n]) => option(c, `${c} (${n})`)));
+    $("taglist").replaceChildren(...s.tags.map(([t, n]) => option(t, `${n} articles`)));
+    $("tag").disabled = !s.tags.length;
+    $("tag").placeholder = s.tags.length ? "any" : "no tags";
+    $("yfrom").replaceChildren(option("", "any"), ...s.years.map((y) => option(y, y)));
+    $("yto").replaceChildren(option("", "any"), ...s.years.map((y) => option(y, y)));
+    $("tag").value = "";
+    $("out").replaceChildren();
+    $("status").textContent = "";
+    if (mode === "llm") newChat();
+    else if ($("q").value.trim()) run();
+  }
+
+  async function run() {
+    const q = $("q").value.trim();
+    if (!q) { $("status").textContent = "Type a question first."; return; }
+    const k = Math.min(10, Math.max(1, parseInt($("k").value) || 3));
+    const params = new URLSearchParams({ source: current, q, retriever: $("retriever").value, k,
+      time_aware: $("timeaware").checked ? "1" : "0", category: $("category").value,
+      tag: $("tag").value.trim(), year_from: $("yfrom").value, year_to: $("yto").value });
+    $("status").textContent = "Searching...";
+    const resp = await fetch(API + "/api/search?" + params);
+    const data = await resp.json();
+    if (!resp.ok) { $("status").textContent = data.error || "Something went wrong."; return; }
+    render(data);
+  }
+
+  function search(text) { $("q").value = text; $("tests").value = ""; run(); window.scrollTo(0, 0); }
+  function setFilter(id, value) { $(id).value = value; run(); window.scrollTo(0, 0); }
+
+  function timeNote(t) {
+    if (!t.applied) return null;
+    if (t.start) return `Time-aware: the question mentions ${t.mentions.join(", ")}, so articles from ${t.start} to ${t.end} were moved to the front.`;
+    return "Time-aware: the question asks for recent news, so newer articles were moved up.";
+  }
+
+  function render(d) {
+    const f = d.filters, active = Object.entries(f).filter(([, v]) => v).map(([k, v]) => `${k.replace("_", " ")}: ${v}`);
+    $("status").textContent = `${d.results.length} result(s) from ${sources[current].label} [${d.retriever}]` +
+      (active.length ? ` · filters: ${active.join(", ")}` : "");
+    const out = $("out");
+    out.replaceChildren();
+    const tn = timeNote(d.time);
+    if (tn) out.append(el("div", { class: "note info", text: tn }));
+    const t = d.test;
+    if (t && t.answerable) {
+      const where = t.found_ranks.length ? `at rank ${t.found_ranks.join(", ")}` : "not in the top 10";
+      out.append(el("div", { class: "note" },
+        el("span", { text: `Test question ${t.id}. Reference answer: ${t.answer}` }), el("br"),
+        el("small", { text: `${t.gold_count} correct article(s), marked ✓; found ${where}.` })));
+    } else if (t) {
+      out.append(el("div", { class: "note warn", text:
+        `Test question ${t.id} is unanswerable: no article in the corpus answers it, so every result is a near miss.` }));
+    }
+    if (!d.results.length) out.append(el("p", { text: "No articles match." }));
+    for (const a of d.results) out.append(articleCard(a));
+  }
+
+  // source: which archive the article is from. interactive: chips filter/search the Ask tab.
+  function articleCard(a, source = current, interactive = true) {
+    const summary = el("summary", {},
+      el("span", { class: "h", text: `${a.rank}. ` }),
+      a.gold ? el("span", { class: "gold", text: "✓ " }) : null,
+      el("span", { class: "h", text: a.headline }),
+      el("span", { class: "m", text: `  (${a.date}, ${a.newspaper.split(".")[0]}) score ${a.score.toFixed(4)}` }));
+    const labels = el("div", { class: "chips" });
+    const origin = catOrigin(source);
+    const chip = (cls, text, title, onclick) => interactive
+      ? el("button", { class: "chip " + cls, text, title, onclick })
+      : el("span", { class: "chip plain " + cls, text, title });
+    if (a.category) labels.append(el("span", { class: "lab", text: "category" }),
+      chip(origin, a.category,
+        (origin === "src" ? "Set by the newsroom" : "Assigned by this notebook's topic rules") + (interactive ? ". Click to filter by this category." : "."),
+        () => setFilter("category", a.category)));
+    if (a.predicted) {
+      const ok = a.predicted === a.category;
+      labels.append(el("span", { class: "lab", text: " classifier" }),
+        el("span", { class: "chip plain gen", text: `${a.predicted} ${ok ? "✓" : "✗"}`,
+          title: "Predicted by this notebook's section classifier. " + (ok ? "It agrees with the newsroom's category." : "It guessed a different section from the newsroom's.") }));
+    }
+    if (a.papers.length > 1) labels.append(el("span", { class: "chip plain gen", text: `printed in ${a.papers.length} papers`,
+      title: "Reprints of this story matched by this notebook's duplicate removal" }));
+    const tags = a.tags.length ? el("div", { class: "chips" }, el("span", { class: "lab", text: "tags" }),
+      ...a.tags.map((tg) => chip("src", tg, "Set by the newsroom." + (interactive ? " Click to filter by this tag." : ""), () => setFilter("tag", tg)))) : null;
+    const meta = el("div", { class: "meta", text: [a.byline, a.date, a.newspaper, a.id].filter(Boolean).join(" · ") });
+    const papers = a.papers.length > 1 ? el("div", { class: "meta", text: "Also printed in: " + a.papers.join("; ") }) : null;
+    const link = a.url ? el("div", { class: "meta" }, el("a", { href: a.url, target: "_blank", rel: "noopener", text: "Open the original article" })) : null;
+    const ents = el("div", { class: "meta", text: "Finding people, organizations and places (added by this notebook)..." });
+    const body = el("div", { class: "body" }, ...a.paragraphs.map((p) => el("p", { text: p })));
+    const card = el("details", { class: "art" }, summary, labels, tags, meta, papers, link, ents, body);
+    let loaded = false;
+    card.addEventListener("toggle", async () => {
+      if (!card.open || loaded) return;
+      loaded = true;
+      const r = await fetch(API + "/api/entities?" + new URLSearchParams({ source, id: a.id }));
+      const data = await r.json();
+      ents.replaceChildren();
+      ents.className = "";
+      let any = false;
+      for (const [group, items] of Object.entries(data)) {
+        if (!items.length) continue;
+        any = true;
+        ents.append(el("div", { class: "chips" }, el("span", { class: "lab", text: group }),
+          ...items.map(([name, n]) => chip("gen", n > 1 ? `${name} ×${n}` : name,
+            "Found by this notebook's named-entity tagger (NLTK)." + (interactive ? " Click to search for this name." : ""), () => search(name)))));
+      }
+      if (!any) ents.append(el("div", { class: "meta", text: "No named entities found." }));
+    });
+    return card;
+  }
+
+  $("tests").addEventListener("change", (e) => {
+    if (!e.target.value) return;
+    $("q").value = e.target.value;
+    if (mode === "results") window.scrollTo({ top: 0, behavior: "smooth" });  // results appear near the top; a chat scrolls itself
+    go();
+  });
+  $("q").addEventListener("input", () => { if ($("tests").value && $("tests").value !== $("q").value) $("tests").value = ""; });
+  $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  $("tag").addEventListener("keydown", (e) => { if (e.key === "Enter" && mode === "results") run(); });
+  $("go").addEventListener("click", go);
+  for (const id of ["retriever", "k", "timeaware", "category", "tag", "yfrom", "yto"])
+    $(id).addEventListener("change", () => { if (mode === "results" && $("q").value.trim()) run(); });
+  $("clear").addEventListener("click", () => {
+    for (const id of ["category", "tag", "yfrom", "yto"]) $(id).value = "";
+    if (mode === "results" && $("q").value.trim()) run();
+  });
+
+  // ---------------------------------------------------------------- chat
+  // Each message: the notebook's search finds articles, this page cuts excerpts from them,
+  // and the chosen model answers from those excerpts only, citing them as [1], [2] ...
+  let chatMessages = [], models = [], modelsLoaded = false, chatBusy = false;
+  const STOPWORDS = new Set(("a an and are as at be been but by did do does for from had has have he her his how i in " +
+    "into is it its me my not of on or our she so than that the their them then there these they this to was we " +
+    "were what when where which who whom why will with would you your about after also any can could just more " +
+    "most new other over said some such up").split(" "));
+
+  async function getJson(url, ms) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
+    try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); }
+    finally { clearTimeout(timer); }
+  }
+
+  async function loadModels() {
+    modelsLoaded = true;
+    $("model-status").textContent = "Looking for language models on this computer...";
+    const found = [], status = [];
+    await Promise.all(CHAT_SETTINGS.localServers.map(async (srv) => {
+      const base = srv.baseUrl.replace(/\/$/, "");
+      try {
+        const names = ((await getJson(base + "/models", 1500)).data || []).map((m) => m.id)
+          .filter((n) => !/embed/i.test(n));  // embedding models can't chat
+        status.push(`${srv.name}: ${names.length} model(s)`);
+        for (const n of names) found.push({ id: `local|${base}|${n}`, name: n, label: `${n}  (${srv.name}, on this computer)` });
+      } catch { status.push(`${srv.name}: not running`); }
+    }));
+    for (const m of CHAT_SETTINGS.claudeModels)
+      found.push({ id: `anthropic|${m.id}`, name: m.id, label: `${m.label}  (Anthropic cloud, needs an API key)` });
+    models = found;
+    const saved = localStorage.getItem("newsrag-model");
+    const pick = found.find((m) => m.id === saved) || found.find((m) => m.name === CHAT_SETTINGS.defaultModel) ||
+      found.find((m) => m.id.startsWith("local|")) || found[0];
+    $("model").replaceChildren(...found.map((m) => option(m.id, m.label)));
+    if (pick) $("model").value = pick.id;
+    const anyLocal = found.some((m) => m.id.startsWith("local|"));
+    $("model-status").textContent = status.sort().join(" · ") + (anyLocal ? "" :
+      ". No local model found: install Ollama from ollama.com, run `ollama pull llama3.1:8b`, then click Refresh list.");
+    modelChanged();
+  }
+
+  function modelChanged() {
+    const id = $("model").value || "";
+    localStorage.setItem("newsrag-model", id);
+    $("claude-key-row").hidden = !id.startsWith("anthropic|");
+  }
+
+  // Before a chat starts, the question box is in the top panel. Once there's a conversation it moves
+  // under it (below the latest answer and its articles), and the options stay below the box.
+  function placeQuestionBox() {
+    const chatting = mode === "llm" && $("chat-log").querySelector(".msg");
+    (chatting ? $("chat-input") : $("qslot")).append($("qrow"));
+  }
+
+  // Keep the question box in view while an answer streams in above it, as chat apps do.
+  // Following stops if the reader scrolls during an answer.
+  let following = false;
+  function followAnswer() {
+    if (!following) return;
+    const bottom = $("chat-input").getBoundingClientRect().bottom;
+    if (bottom > window.innerHeight - 12) window.scrollBy({ top: bottom - window.innerHeight + 12 });
+  }
+  for (const ev of ["wheel", "touchmove"]) window.addEventListener(ev, () => { following = false; }, { passive: true });
+  window.addEventListener("keydown", (e) => {
+    if (["PageUp", "PageDown", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key) && e.target !== $("q")) following = false;
+  });
+
+  function newChat() {
+    chatMessages = [];
+    $("chat-log").replaceChildren(el("p", { class: "muted",
+      text: `Chatting with ${sources[current].label}. Answers are written by the language model from the articles the search finds, and cite them by number.` }));
+    placeQuestionBox();
+  }
+
+  // The latest question, plus the one before when it's a short follow-up like "who else was there?"
+  function retrievalQuery() {
+    const asked = chatMessages.filter((m) => m.role === "user").map((m) => m.content);
+    const last = asked[asked.length - 1];
+    return asked.length > 1 && last.split(/\s+/).length < 8 ? asked[asked.length - 2] + " " + last : last;
+  }
+
+  const terms = (text) => new Set((text.toLowerCase().match(/[a-z0-9]+/g) || []).filter((w) => w.length > 2 && !STOPWORDS.has(w)));
+
+  // The article's opening, plus the stretch of text that best matches the question.
+  // Returns the text, and the word ranges [start, end) it took, so the page can show what the model saw.
+  function excerpt(paragraphs, question, words) {
+    const tokens = paragraphs.join(" ").split(/\s+/).filter(Boolean);
+    if (tokens.length <= words) return { text: tokens.join(" "), ranges: [[0, tokens.length]] };
+    const leadLen = Math.min(80, Math.floor(words / 3)), size = words - leadLen, want = terms(question);
+    let best = leadLen, bestHits = -1;
+    for (let start = leadLen; start <= Math.max(leadLen, tokens.length - size); start += 40) {
+      let hits = 0;
+      for (const t of tokens.slice(start, start + size)) if (want.has(t.toLowerCase().replace(/[^a-z0-9]/g, ""))) hits++;
+      if (hits > bestHits) { best = start; bestHits = hits; }
+    }
+    return { text: tokens.slice(0, leadLen).join(" ") + (best === leadLen ? " " : " ... ") +
+      tokens.slice(best, best + size).join(" ") + (best + size < tokens.length ? " ..." : ""),
+      ranges: [[0, leadLen], [best, best + size]] };
+  }
+
+  const SENTENCE_END = /(?<=[.!?]["”’)]*)\s+(?=["“‘(]?[A-Z0-9])/;
+
+  // Rebuild a chat article card's text sentence by sentence, shading what the model was given.
+  function markExcerpt(card, paragraphs, ranges) {
+    const body = card.querySelector(".body");
+    const sentences = [];
+    let pos = 0;  // word position across the whole article, as excerpt() counts it
+    body.replaceChildren(...paragraphs.map((para) => {
+      const p = el("p");
+      para.split(SENTENCE_END).forEach((text, i) => {
+        const n = text.split(/\s+/).filter(Boolean).length;
+        const seen = ranges.some(([a, b]) => pos < b && pos + n > a);
+        const node = el("span", { class: "sent" + (seen ? " seen" : ""), text });
+        if (i) p.append(" ");
+        p.append(node);
+        sentences.push({ node, text, seen });
+        pos += n;
+      });
+      return p;
+    }));
+    card._sentences = sentences;
+    card.insertBefore(el("div", { class: "meta" },
+      el("span", { class: "sent seen", text: "Shaded" }), " text was given to the model; it saw nothing else from this article. ",
+      el("span", { class: "sent hit", text: "Outlined" }),
+      " text is the sentence that best matches the claim you clicked, found by matching words: the model doesn't report which sentence it used."), body);
+  }
+
+  // Outline the shaded sentence that best matches a cited claim, and scroll to it.
+  function showEvidence(card, claim, question) {
+    card.closest("details.used").open = true;
+    card.open = true;
+    const want = terms(claim), context = terms(question);
+    for (const old of card.closest("details.used").querySelectorAll(".body .sent.hit")) old.classList.remove("hit");
+    let best = null, bestScore = 0;
+    for (const s of card._sentences || []) {
+      if (!s.seen) continue;
+      const words = terms(s.text);
+      let score = 0;
+      for (const w of words) score += (want.has(w) ? 2 : 0) + (context.has(w) ? 1 : 0);
+      if (score > bestScore) { best = s; bestScore = score; }
+    }
+    const target = best ? best.node : card;
+    if (best) { void best.node.offsetWidth; best.node.classList.add("hit"); }  // restart the flash
+    following = false;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  // Earlier turns as plain text; the newest question carries this turn's excerpts.
+  function modelMessages(articles, pieces) {
+    const question = chatMessages[chatMessages.length - 1].content;
+    const blocks = articles.map((a, i) => `[${i + 1}] ${[a.headline, a.date, a.byline || a.newspaper].filter(Boolean).join(" | ")}\n` +
+      pieces[i].text);
+    const latest = `Excerpts:\n\n${blocks.join("\n\n") || "(The search found no articles.)"}\n\nQuestion: ${question}`;
+    return [...chatMessages.slice(0, -1).map((m) => ({ role: m.role, content: m.content })), { role: "user", content: latest }];
+  }
+
+  // Local models: any OpenAI-style server (Ollama, LM Studio, llama.cpp ...), streamed.
+  async function streamLocal(base, model, system, messages, onText) {
+    const resp = await fetch(base + "/chat/completions", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, stream: true, temperature: CHAT_SETTINGS.temperature,
+        max_tokens: CHAT_SETTINGS.localMaxTokens, messages: [{ role: "system", content: system }, ...messages] }) });
+    if (!resp.ok) throw new Error(`The local model server answered ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
+    const reader = resp.body.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        const data = line.trim().replace(/^data:\s*/, "");
+        if (!line.trim().startsWith("data:") || data === "[DONE]") continue;
+        const text = JSON.parse(data).choices?.[0]?.delta?.content;
+        if (text) onText(text);
+      }
+    }
+  }
+
+  // Claude: Anthropic's JavaScript SDK, loaded only when a Claude model is used.
+  let Anthropic = null;
+  async function streamClaude(modelId, system, messages, onText) {
+    const apiKey = $("claude-key").value.trim();
+    if (!apiKey) throw new Error("Type your Anthropic API key above to use Claude.");
+    if (!Anthropic) Anthropic = (await import("https://esm.sh/@anthropic-ai/sdk")).default;
+    const opts = CHAT_SETTINGS.claudeModels.find((m) => m.id === modelId) || {};
+    const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+    try {
+      const stream = client.beta.messages.stream({
+        model: modelId, max_tokens: opts.maxTokens || 16000, system, messages,
+        output_config: { effort: opts.effort || "medium" },
+        // If Claude declines for safety reasons, Anthropic reruns the request on a fallback model it picks.
+        betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+      });
+      for await (const event of stream)
+        if (event.type === "content_block_delta" && event.delta.type === "text_delta") onText(event.delta.text);
+      const final = await stream.finalMessage();
+      if (final.stop_reason === "refusal") throw new Error("Claude declined to answer this question.");
+      if (final.stop_reason === "max_tokens") onText("\n\n(The answer was cut off at the length limit.)");
+    } catch (e) {
+      if (e instanceof Anthropic.AuthenticationError) throw new Error("Anthropic didn't accept that API key.");
+      if (e instanceof Anthropic.NotFoundError) throw new Error(`Anthropic doesn't recognise the model "${modelId}". Check CHAT_SETTINGS.`);
+      if (e instanceof Anthropic.RateLimitError) throw new Error("Claude is rate limited right now. Try again in a minute.");
+      if (e instanceof Anthropic.APIError) throw new Error(`Anthropic API error (${e.status ?? "no status"}): ${e.message}`);
+      throw e;
+    }
+  }
+
+  // Answer text with [n] citations turned into buttons that open article n at the matching sentence.
+  function renderAnswer(box, text, cards, question) {
+    // Some small models wrap the whole answer in [ ]; drop that so it isn't read as a citation.
+    text = text.replace(/^\s*\[(?!\d+\])/, "").replace(/(?<!\[\d+)\]\s*$/, "");
+    box.replaceChildren(...text.split(/\n{2,}/).map((para) => {
+      const p = el("p");
+      para.split("\n").forEach((line, li) => {
+        if (li) p.append(el("br"));
+        const parts = line.split(/(\[\d+\])/), isCite = (x) => /^\[\d+\]$/.test(x);
+        parts.forEach((part, i) => {
+          const m = part.match(/^\[(\d+)\]$/), card = m && cards[Number(m[1]) - 1];
+          if (!card) { p.append(document.createTextNode(part)); return; }
+          // The claim: the sentence leading up to the citation, plus any text right after it.
+          const before = parts.slice(0, i).filter((x) => !isCite(x)).join("").split(/(?<=[.!?])\s+/).pop();
+          const after = (parts[i + 1] || "").split(/(?<=[.!?])\s/)[0];
+          const claim = `${before} ${after}`.trim();
+          p.append(el("button", { class: "cite", text: m[1], title: "Show where this comes from in article " + m[1],
+            onclick: () => showEvidence(card, claim, question) }));
+        });
+      });
+      return p;
+    }));
+  }
+
+  async function sendChat() {
+    const q = $("q").value.trim();
+    if (!q || chatBusy) return;
+    const modelId = $("model").value;
+    if (!modelId) { $("model-status").textContent = "No model to use yet. Install one, then click Refresh list."; return; }
+    const model = models.find((m) => m.id === modelId);
+    chatBusy = true; $("go").disabled = true; $("q").value = ""; $("tests").value = "";
+    if (chatMessages.length === 0) $("chat-log").replaceChildren();
+    chatMessages.push({ role: "user", content: q });
+    const asked = el("div", { class: "msg user" }, el("div", { class: "bubble", text: q }));
+    $("chat-log").append(asked);
+    const box = el("div", { class: "bubble typing", text: "Searching the archive..." });
+    const who = el("div", { class: "who", text: "" });
+    const turn = el("div", { class: "msg bot" }, box, who);
+    $("chat-log").append(turn);
+    placeQuestionBox();
+    following = true;
+    followAnswer();
+    try {
+      const k = Math.min(10, Math.max(1, parseInt($("k").value) || CHAT_SETTINGS.articles));
+      const query = retrievalQuery();  // includes the previous question for short follow-ups
+      const params = new URLSearchParams({ source: current, q: query, retriever: $("retriever").value,
+        k, time_aware: $("timeaware").checked ? "1" : "0", category: $("category").value,
+        tag: $("tag").value.trim(), year_from: $("yfrom").value, year_to: $("yto").value });
+      const resp = await fetch(API + "/api/search?" + params);
+      const found = await resp.json();
+      if (!resp.ok) throw new Error(found.error || "The search failed.");
+      const articles = found.results;
+      const cards = articles.map((a) => articleCard(a, current, false));
+      const pieces = articles.map((a) => excerpt(a.paragraphs, query, CHAT_SETTINGS.excerptWords));
+      cards.forEach((card, i) => markExcerpt(card, articles[i].paragraphs, pieces[i].ranges));
+      turn.append(el("details", { class: "used" },
+        el("summary", { text: `${articles.length} article(s) found by the ${found.retriever} search` }), ...cards));
+      const t = found.test;  // a test question: show its reference answer for checking
+      if (t) turn.append(el("div", { class: "note" + (t.answerable ? "" : " warn"), style: "margin-top:8px", text: t.answerable
+        ? `Test question ${t.id}. Reference answer: ${t.answer} (correct articles at rank ${t.found_ranks.join(", ") || "none in the top 10"}, marked ✓ above)`
+        : `Test question ${t.id} is unanswerable: the right reply is "Not in the corpus."` }));
+      who.textContent = `Writing with ${model.name}...`;
+      followAnswer();
+      let answer = "";
+      const onText = (t) => { answer += t; renderAnswer(box, answer, cards, query); followAnswer(); };
+      const system = SYSTEM_PROMPT.replace("{source}", sources[current].label);
+      const messages = modelMessages(articles, pieces);
+      box.textContent = "";
+      if (modelId.startsWith("anthropic|")) await streamClaude(modelId.split("|")[1], system, messages, onText);
+      else { const [, base, ...rest] = modelId.split("|"); await streamLocal(base, rest.join("|"), system, messages, onText); }
+      if (!answer.trim()) throw new Error("The model returned an empty answer.");
+      chatMessages.push({ role: "assistant", content: answer });
+      who.textContent = `Written by ${model.name} from the articles below (added by this page, not the newsroom).`;
+      followAnswer();
+    } catch (e) {
+      chatMessages.pop();  // drop the failed question so the conversation stays consistent
+      box.className = "err";
+      box.textContent = e.message === "Failed to fetch"
+        ? "Couldn't reach the model. If it's a local server, make sure it's running (and allows requests from this page)."
+        : e.message;
+      who.textContent = "";
+    } finally {
+      box.classList.remove("typing");
+      chatBusy = false; $("go").disabled = false; $("q").focus();
+    }
+  }
+
+  $("model").addEventListener("change", modelChanged);
+  $("refresh-models").addEventListener("click", loadModels);
+  $("new-chat").addEventListener("click", newChat);
+  $("claude-key").value = localStorage.getItem("newsrag-claude-key") || "";
+  $("claude-key").addEventListener("change", (e) => localStorage.setItem("newsrag-claude-key", e.target.value.trim()));
+
+  // ---------------------------------------------------------------- overview
+  function bars(items, max, origin = "") {
+    const top = max || Math.max(...items.map(([, n]) => n), 1);
+    return el("div", {}, ...items.map(([label, n]) => el("div", { class: "hbar" },
+      el("div", { class: "t", text: label, title: label }),
+      el("div", {}, el("div", { class: "fill " + origin, style: `width:${(100 * n / top).toFixed(1)}%` })),
+      el("div", { class: "n", text: typeof n === "number" && n < 1.0001 && n > 0 && !Number.isInteger(n) ? n.toFixed(2) : n }))));
+  }
+  function table(head, rows) {
+    return el("table", {}, el("tr", {}, ...head.map(([h, n]) => el("th", { class: n ? "n" : "", text: h }))),
+      ...rows.map((r) => el("tr", {}, ...r.map((c, i) => el("td", { class: head[i][1] ? "n" : "", text: c })))));
+  }
+
+  async function loadOverview() {
+    $("overview").textContent = "Loading...";
+    overview = await (await fetch(API + "/api/overview")).json();
+    const grid = $("overview");
+    grid.replaceChildren();
+    const rank = (n) => (SOURCE_ORDER.indexOf(n) + 1) || SOURCE_ORDER.length + 1;
+    for (const [name, o] of Object.entries(overview).sort(([a], [b]) => rank(a) - rank(b))) {
+      const card = el("div", { class: "panel card" }, el("h2", { text: o.label }),
+        el("div", { class: "muted", text: `${o.date_from} to ${o.date_to} · ${o.papers} newspaper(s)` +
+          (o.reprints ? ` · ${o.reprints} reprints merged` : "") }),
+        el("div", { class: "stats" },
+          el("div", { class: "stat" }, el("b", { text: o.articles.toLocaleString() }), el("span", { text: "articles" })),
+          el("div", { class: "stat" }, el("b", { text: o.words.toLocaleString() }), el("span", { text: "words" })),
+          el("div", { class: "stat" }, el("b", { text: o.median_words }), el("span", { text: "median words / article" })),
+          el("div", { class: "stat" }, el("b", { text: pct(o.ocr.rate) }), el("span", { text: "lowercase words not in a dictionary (OCR noise)" })),
+          el("div", { class: "stat" }, el("b", { text: o.test_questions }), el("span", { text: "test questions" })),
+          el("div", { class: "stat" }, el("b", { text: o.distinct_tags.toLocaleString() }), el("span", { text: "distinct tags" }))));
+      card.append(el("div", { class: "muted", style: "margin-top:6px", text: "Most common unknown words: " + o.ocr.examples.slice(0, 10).join(", ") }));
+      if (o.years.length > 1) card.append(el("h3", { text: "Articles per year" }), bars(o.years));
+      const fromNewsroom = o.categories_from === "newsroom";
+      card.append(el("h3", { text: fromNewsroom ? "Top categories (set by the newsroom)" : "Topics (assigned by this notebook's rules)" }),
+        bars(o.categories.slice(0, 10), 0, fromNewsroom ? "src" : "gen"));
+      if (o.tags.length) card.append(el("h3", { text: "Top tags (set by the newsroom)" }),
+        el("div", { class: "chips" }, ...o.tags.slice(0, 20).map(([t, n]) => el("span", { class: "chip plain src", text: `${t} (${n})` }))));
+      if (o.distinctive.length) card.append(el("h3", { text: "Most distinctive words (computed by this notebook)" }),
+        el("div", { class: "chips" }, ...o.distinctive.map(([w, z]) => el("span", { class: "chip plain gen", text: w, title: `weighted log-odds z = ${z}` }))));
+      if (o.retrieval.length) card.append(el("h3", { text: "Retrieval: best setting of each retriever" }),
+        table([["retriever"], ["preprocessing"], ["MRR", 1], ["P@1", 1]],
+          o.retrieval.map((r) => [r.retriever, r.preprocessing, fmt(r.mrr), fmt(r["p@1"], 2)])));
+      if (o.time_aware.length) {
+        const by = {};
+        for (const r of o.time_aware) (by[r.retriever] = by[r.retriever] || {})[r.time_aware] = r;
+        card.append(el("h3", { text: "Time-aware ranking (search retrievers)" }),
+          table([["retriever"], ["MRR off", 1], ["MRR on", 1], ["P@1 off", 1], ["P@1 on", 1]],
+            Object.entries(by).map(([r, v]) => [r, fmt(v.off.mrr), fmt(v.on.mrr), fmt(v.off["p@1"], 2), fmt(v.on["p@1"], 2)])));
+      }
+      if (o.entities) {
+        const e = o.entities;
+        card.append(el("h3", { text: `Named entities (sample of ${e.sample} articles)` }),
+          table([["entity type"], ["per 1,000 words", 1]], Object.entries(e.per_1000_words).map(([g, v]) => [g, fmt(v, 1)])));
+        if (e.tag_recall !== null) card.append(el("div", { class: "muted", style: "margin-top:6px",
+          text: `The chunker found ${pct(e.tag_recall)} of the ${e.tags_checked} newsroom tags that name something in these stories.` }));
+      }
+      grid.append(card);
+      if (o.classifier) grid.append(classifierCard(o.classifier, o.label));
+    }
+  }
+
+  function classifierCard(c, label) {
+    const card = el("div", { class: "panel card wide" }, el("h2", { text: `Section classifier: ${label}` }),
+      el("div", { class: "muted", text: `Predicts a story's category from its text. ${c.articles.toLocaleString()} stories in ${c.labels.length} categories, ${c.folds}-fold cross-validation. Always guessing the most common category scores ${fmt(c.majority_baseline)}.` }));
+    card.append(el("h3", { text: "Models" }), table([["model"], ["accuracy", 1], ["macro F1", 1]],
+      Object.entries(c.models).map(([m, v]) => [m + (m === c.best ? "  (best)" : ""), fmt(v.accuracy), fmt(v.macro_f1)])));
+    const cols = el("div", { class: "grid", style: "margin-top:4px" });
+    cols.append(el("div", {}, el("h3", { text: `F1 by category (${c.best})` }),
+      bars([...c.per_class].sort((a, b) => b.f1 - a.f1).map((p) => [`${p.label} (${p.support})`, p.f1]), 1, "gen")));
+    cols.append(el("div", {}, el("h3", { text: "Most common mistakes" }),
+      table([["actual"], ["predicted"], ["stories", 1]], c.confusions.map((x) => [x.actual, x.predicted, x.count]))));
+    card.append(cols);
+    return card;
+  }
+
+  // ---------------------------------------------------------------- start
+  fetch(API + "/api/sources").then((r) => r.json()).then((data) => {
+    sources = data;
+    const rank = (n) => (SOURCE_ORDER.indexOf(n) + 1) || SOURCE_ORDER.length + 1;
+    const names = Object.keys(data).sort((a, b) => rank(a) - rank(b));
+    if (!names.length) { $("status").textContent = "No sources are set up in the notebook."; return; }
+    $("timeaware").checked = data[names[0]].time_aware_default;
+    for (const name of names) {
+      const b = el("button", { text: data[name].label });
+      b.dataset.name = name;
+      b.addEventListener("click", () => pickSource(name));
+      $("tabs").append(b);
+    }
+    pickSource(names[0]);
+    setMode("llm");  // answering with a language model is the default
+  }).catch(() => {
+    $("status").textContent = "Can't reach the notebook. Run newsrag.ipynb (its last cell starts the search service), then reload this page.";
+  });
+</script>
+</body>
+</html>
