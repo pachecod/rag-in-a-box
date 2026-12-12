@@ -12,7 +12,8 @@
   @media (prefers-color-scheme: dark) {
     :root { --bg:#161616; --panel:#1f1f1f; --ink:#e8e8e4; --muted:#9a9a94; --line:#333;
             --accent:#8ab4e0; --good:#5fbf8a; --warn:#e0a060; --info:#7fa9dc; --chip:#2a2f36; --bar:#4d6a8a;
-            --src:#1f3550; --src-line:#5d88bd; --gen:#45331b; --gen-line:#c98a3a; } }
+            --src:#1f3550; --src-line:#5d88bd; --gen:#45331b; --gen-line:#c98a3a; }
+    #go { color:#10233a; } }  /* dark text: white is hard to read on the light blue accent */
   * { box-sizing: border-box; }
   [hidden] { display:none !important; }
   body { margin:0; background:var(--bg); color:var(--ink);
@@ -38,6 +39,25 @@
   #q { flex:1; min-width:240px; }
   .primary { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:7px 16px;
              font:inherit; cursor:pointer; }
+  /* The question box and its Search/Send button: one framed bar in the accent color, so it stands
+     out from the options, results and chat around it. It keeps this look under the conversation too. */
+  #qrow { flex-wrap:nowrap; gap:8px; margin-top:6px; padding:6px 6px 6px 14px; background:var(--panel);
+          border:2px solid var(--accent); border-radius:12px;
+          box-shadow:0 3px 14px color-mix(in srgb, var(--accent) 28%, transparent);
+          transition:box-shadow .15s; }
+  #qrow:focus-within { box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent),
+                                  0 3px 14px color-mix(in srgb, var(--accent) 28%, transparent); }
+  #q { min-width:0; border:0; background:transparent; font-size:17px; padding:10px 2px; outline:none; }
+  #q::placeholder { color:var(--muted); }
+  #go { flex:none; font-size:16px; font-weight:600; padding:10px 24px; border-radius:8px;
+        box-shadow:0 1px 3px rgba(0,0,0,.25); }
+  #go:hover:not(:disabled) { filter:brightness(1.12); }
+  #go:disabled { opacity:.55; cursor:default; }
+  #chat-input #qrow { margin-top:0; }
+  /* "New conversation" sits under the Send button, once a conversation has started (the box is then
+     under the chat, in #chat-input). */
+  .qunder { display:flex; justify-content:flex-end; margin:8px 4px 0; font-size:14px; }
+  #qslot .qunder { display:none; }
   .opts { margin-top:10px; color:var(--muted); font-size:13px; display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
   .opts select, .opts input { margin-left:4px; }
   .link { background:none; border:0; color:var(--accent); cursor:pointer; font:inherit; padding:0; }
@@ -97,8 +117,14 @@
   .modes .optlink { margin-left:auto; }
   .optlink { color:var(--accent); text-decoration:none; font-size:14px; white-space:nowrap; }
   .optlink:hover { text-decoration:underline; }
-  .opthead { display:flex; align-items:baseline; gap:12px; margin-bottom:6px; }
+  .opthead { display:flex; align-items:baseline; gap:12px; }
+  .settings.open .opthead { margin-bottom:6px; }
   .opthead h2 { font-size:16px; margin:0; }
+  /* The Options panel starts folded: its heading is the button that opens and closes it. */
+  #opts-toggle { background:none; border:0; padding:0; font:inherit; font-weight:600; color:var(--ink); cursor:pointer; }
+  #opts-toggle .caret { display:inline-block; width:1em; color:var(--muted); transition:transform .15s; }
+  .settings.open #opts-toggle .caret { transform:rotate(90deg); }
+  #opts-summary { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .opthead .optlink { margin-left:auto; }
   /* Once a chat has started, the question box sits under the conversation, inside a panel of its own. */
   #chat-input { margin-top:14px; }
@@ -128,9 +154,12 @@
       <a href="#options" class="optlink" id="to-options">Options ↓</a>
     </div>
     <div id="qslot">
-      <div class="row" id="qrow">
-        <input id="q" type="text" placeholder="Type a question and press Enter">
-        <button id="go" class="primary">Search</button>
+      <div id="qbar">
+        <div class="row" id="qrow">
+          <input id="q" type="text" placeholder="Type a question and press Enter">
+          <button id="go" class="primary">Search</button>
+        </div>
+        <div class="qunder"><button class="link" id="new-chat">＋ New conversation</button></div>
       </div>
     </div>
   </div>
@@ -143,12 +172,16 @@
     <div id="chat-input" class="panel"></div>
   </div>
   <div class="panel settings" id="options">
-    <div class="opthead"><h2>Options</h2><a href="#top" class="optlink" id="to-top">↑ Back to the question</a></div>
+    <div class="opthead">
+      <h2><button id="opts-toggle" aria-expanded="false" aria-controls="opts-body"><span class="caret">▸</span> Options</button></h2>
+      <span class="muted" id="opts-summary"></span>
+      <a href="#top" class="optlink" id="to-top" hidden>↑ Back to the question</a>
+    </div>
+    <div id="opts-body" hidden>
     <div id="llm-opts" hidden>
       <div class="opts" style="margin-top:0">
         <span>Model <select id="model" style="max-width:420px"></select></span>
         <button class="link" id="refresh-models">Refresh list</button>
-        <button class="link" id="new-chat">New conversation</button>
       </div>
       <div class="opts" id="claude-key-row" hidden>
         <span>Anthropic API key <input id="claude-key" type="password" autocomplete="off" placeholder="sk-ant-..." style="width:320px"></span>
@@ -171,6 +204,7 @@
       <span>Years <select id="yfrom"></select> to <select id="yto"></select></span>
       <button class="link" id="clear">Clear filters</button>
     </div>
+    </div>
   </div>
   <div class="key" id="key-ask"></div>
 </div>
@@ -188,7 +222,7 @@
     // every model each running server has, so installing a model (for example
     // `ollama pull mistral`) adds it to the list. Nothing leaves the computer.
     localServers: [
-      { name: "Ollama",    baseUrl: "http://127.0.0.1:11434/v1" },
+      { name: "Ollama",    baseUrl: "http://127.0.0.1:11434/v1", api: "ollama" },  // chats use Ollama's own API, which takes a context size
       { name: "LM Studio", baseUrl: "http://127.0.0.1:1234/v1" },   // turn on CORS in LM Studio's server settings
       { name: "llama.cpp", baseUrl: "http://127.0.0.1:8080/v1" },
     ],
@@ -202,6 +236,12 @@
     excerptWords: 350,            // words from each article: its opening plus the best-matching part
     temperature: 0.2,             // local models only: lower means more literal answers
     localMaxTokens: 1024,         // local models only: longest answer
+    // Local models only: how much text the model reads at once, in tokens (about 3/4 of a word each):
+    // the instructions, the excerpts, the conversation so far and the answer. Ollama's own default is 4096,
+    // which the first question's excerpts nearly fill, so the model forgets earlier turns. 32768 uses about
+    // 2 GB more memory than 4096 with llama3.1:8b; lower it on a computer with little memory. When a long
+    // conversation outgrows it, the oldest exchanges are left out (the page says so).
+    localContextTokens: 32768,
   };
 
   // The instructions the model gets with every message. {source} becomes the archive's name.
@@ -282,11 +322,32 @@ Each user message comes with numbered excerpts from news articles that a search 
     for (const r of document.getElementsByName("mode")) r.checked = r.value === m;
     if (llm && !modelsLoaded) loadModels();
     if (llm && !chatMessages.length) newChat();
+    updateOptionsSummary();
   }
   for (const r of document.getElementsByName("mode")) r.addEventListener("change", () => setMode(r.value));
   function go() { if (mode === "llm") sendChat(); else run(); }
+  // The Options panel starts folded. Its heading opens and closes it; folded, it shows a one-line summary.
+  function setOptionsOpen(open) {
+    $("options").classList.toggle("open", open);
+    $("opts-body").hidden = !open;
+    $("to-top").hidden = !open;
+    $("opts-summary").hidden = open;
+    $("opts-toggle").setAttribute("aria-expanded", String(open));
+  }
+  function updateOptionsSummary() {
+    const sel = $("model").selectedOptions[0];
+    const parts = [];
+    if (mode === "llm" && sel) parts.push(sel.textContent.split("  (")[0]);
+    parts.push($("retriever").value, `${$("k").value} ${$("k-label").textContent.toLowerCase()}`);
+    if ($("category").value || $("tag").value.trim() || $("yfrom").value || $("yto").value) parts.push("filters on");
+    $("opts-summary").textContent = parts.join(" · ");
+  }
+  $("opts-toggle").addEventListener("click", () => setOptionsOpen(!$("options").classList.contains("open")));
+  $("options").addEventListener("change", updateOptionsSummary);
+  $("options").addEventListener("input", updateOptionsSummary);
   $("to-options").addEventListener("click", (e) => {
     e.preventDefault();
+    setOptionsOpen(true);
     window.scrollTo({ top: $("options").getBoundingClientRect().top + window.scrollY - 12, behavior: "smooth" });
   });
   $("to-top").addEventListener("click", (e) => {
@@ -311,6 +372,7 @@ Each user message comes with numbered excerpts from news articles that a search 
     $("yfrom").replaceChildren(option("", "any"), ...s.years.map((y) => option(y, y)));
     $("yto").replaceChildren(option("", "any"), ...s.years.map((y) => option(y, y)));
     $("tag").value = "";
+    updateOptionsSummary();
     $("out").replaceChildren();
     $("status").textContent = "";
     if (mode === "llm") newChat();
@@ -429,6 +491,7 @@ Each user message comes with numbered excerpts from news articles that a search 
     $(id).addEventListener("change", () => { if (mode === "results" && $("q").value.trim()) run(); });
   $("clear").addEventListener("click", () => {
     for (const id of ["category", "tag", "yfrom", "yto"]) $(id).value = "";
+    updateOptionsSummary();
     if (mode === "results" && $("q").value.trim()) run();
   });
 
@@ -463,8 +526,10 @@ Each user message comes with numbered excerpts from news articles that a search 
     for (const m of CHAT_SETTINGS.claudeModels)
       found.push({ id: `anthropic|${m.id}`, name: m.id, label: `${m.label}  (Anthropic cloud, needs an API key)` });
     models = found;
+    // The default model always comes first when it's available; the last model chosen in this
+    // browser is used only when it isn't (for example while Ollama is stopped).
     const saved = localStorage.getItem("newsrag-model");
-    const pick = found.find((m) => m.id === saved) || found.find((m) => m.name === CHAT_SETTINGS.defaultModel) ||
+    const pick = found.find((m) => m.name === CHAT_SETTINGS.defaultModel) || found.find((m) => m.id === saved) ||
       found.find((m) => m.id.startsWith("local|")) || found[0];
     $("model").replaceChildren(...found.map((m) => option(m.id, m.label)));
     if (pick) $("model").value = pick.id;
@@ -478,13 +543,14 @@ Each user message comes with numbered excerpts from news articles that a search 
     const id = $("model").value || "";
     localStorage.setItem("newsrag-model", id);
     $("claude-key-row").hidden = !id.startsWith("anthropic|");
+    updateOptionsSummary();
   }
 
   // Before a chat starts, the question box is in the top panel. Once there's a conversation it moves
   // under it (below the latest answer and its articles), and the options stay below the box.
   function placeQuestionBox() {
     const chatting = mode === "llm" && $("chat-log").querySelector(".msg");
-    (chatting ? $("chat-input") : $("qslot")).append($("qrow"));
+    (chatting ? $("chat-input") : $("qslot")).append($("qbar"));
   }
 
   // Keep the question box in view while an answer streams in above it, as chat apps do.
@@ -581,16 +647,28 @@ Each user message comes with numbered excerpts from news articles that a search 
   }
 
   // Earlier turns as plain text; the newest question carries this turn's excerpts.
-  function modelMessages(articles, pieces) {
+  // A rough token count (English runs about 4 characters a token; 3.5 leaves some room).
+  const tokenEstimate = (text) => Math.ceil(text.length / 3.5);
+
+  // The conversation so far plus the latest question with its excerpts. Earlier turns keep their question
+  // and answer (not their excerpts). If they don't all fit in `budget` tokens, the oldest exchanges are left
+  // out; `dropped` says how many.
+  function modelMessages(articles, pieces, system, budget = Infinity) {
     const question = chatMessages[chatMessages.length - 1].content;
     const blocks = articles.map((a, i) => `[${i + 1}] ${[a.headline, a.date, a.byline || a.newspaper].filter(Boolean).join(" | ")}\n` +
       pieces[i].text);
     const latest = `Excerpts:\n\n${blocks.join("\n\n") || "(The search found no articles.)"}\n\nQuestion: ${question}`;
-    return [...chatMessages.slice(0, -1).map((m) => ({ role: m.role, content: m.content })), { role: "user", content: latest }];
+    let history = chatMessages.slice(0, -1).map((m) => ({ role: m.role, content: m.content }));
+    const size = () => tokenEstimate(system + latest) + history.reduce((n, m) => n + tokenEstimate(m.content) + 4, 0);
+    let dropped = 0;
+    while (history.length && size() > budget) { history = history.slice(2); dropped++; }  // one question + answer
+    return { messages: [...history, { role: "user", content: latest }], dropped };
   }
 
   // Local models: any OpenAI-style server (Ollama, LM Studio, llama.cpp ...), streamed.
   async function streamLocal(base, model, system, messages, onText) {
+    const server = CHAT_SETTINGS.localServers.find((s) => s.baseUrl.replace(/\/$/, "") === base);
+    if (server && server.api === "ollama") return streamOllama(base, model, system, messages, onText);
     const resp = await fetch(base + "/chat/completions", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model, stream: true, temperature: CHAT_SETTINGS.temperature,
@@ -609,6 +687,31 @@ Each user message comes with numbered excerpts from news articles that a search 
         if (!line.trim().startsWith("data:") || data === "[DONE]") continue;
         const text = JSON.parse(data).choices?.[0]?.delta?.content;
         if (text) onText(text);
+      }
+    }
+  }
+
+  // Ollama's own chat API: unlike its OpenAI-style one, it takes the context size (num_ctx).
+  async function streamOllama(base, model, system, messages, onText) {
+    const resp = await fetch(base.replace(/\/v1$/, "") + "/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, stream: true, messages: [{ role: "system", content: system }, ...messages],
+        options: { num_ctx: CHAT_SETTINGS.localContextTokens, temperature: CHAT_SETTINGS.temperature,
+                   num_predict: CHAT_SETTINGS.localMaxTokens } }) });
+    if (!resp.ok) throw new Error(`Ollama answered ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
+    const reader = resp.body.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const data = JSON.parse(line);
+        if (data.error) throw new Error(`Ollama: ${data.error}`);
+        if (data.message && data.message.content) onText(data.message.content);
       }
     }
   }
@@ -708,13 +811,16 @@ Each user message comes with numbered excerpts from news articles that a search 
       let answer = "";
       const onText = (t) => { answer += t; renderAnswer(box, answer, cards, query); followAnswer(); };
       const system = SYSTEM_PROMPT.replace("{source}", sources[current].label);
-      const messages = modelMessages(articles, pieces);
+      const local = !modelId.startsWith("anthropic|");
+      const { messages, dropped } = modelMessages(articles, pieces, system,
+        local ? CHAT_SETTINGS.localContextTokens - CHAT_SETTINGS.localMaxTokens : Infinity);
       box.textContent = "";
       if (modelId.startsWith("anthropic|")) await streamClaude(modelId.split("|")[1], system, messages, onText);
       else { const [, base, ...rest] = modelId.split("|"); await streamLocal(base, rest.join("|"), system, messages, onText); }
       if (!answer.trim()) throw new Error("The model returned an empty answer.");
       chatMessages.push({ role: "assistant", content: answer });
-      who.textContent = `Written by ${model.name} from the articles below (added by this page, not the newsroom).`;
+      who.textContent = `Written by ${model.name} from the articles below (added by this page, not the newsroom).` +
+        (dropped ? ` The ${dropped === 1 ? "earliest exchange" : dropped + " earliest exchanges"} no longer fit in the model's memory and ${dropped === 1 ? "was" : "were"} left out.` : "");
       followAnswer();
     } catch (e) {
       chatMessages.pop();  // drop the failed question so the conversation stays consistent
