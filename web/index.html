@@ -137,6 +137,16 @@
   .sent.hit { background:var(--gen); outline:2px solid var(--gen-line); outline-offset:1px; border-radius:2px; animation:flash 1.2s ease-out; }
   .meta .sent { font-size:12px; padding:0 3px; animation:none; }
   @keyframes flash { 0% { outline-color:transparent; box-shadow:0 0 0 6px var(--gen-line); } 100% { box-shadow:0 0 0 0 transparent; } }
+  .bubble p.general { color:var(--muted); background:var(--bg); border:1px dashed var(--line); border-radius:6px; padding:6px 10px; }
+  .hbar button.t { text-align:left; padding:0; font:inherit; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #browse { position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:20; display:flex; justify-content:flex-end; }
+  .browse-panel { background:var(--bg); width:min(760px, 96vw); height:100%; overflow-y:auto; padding:16px 20px 40px;
+                  box-shadow:-8px 0 24px rgba(0,0,0,.25); }
+  .browse-head { display:flex; align-items:center; gap:12px; position:sticky; top:-16px; background:var(--bg); padding:10px 0 8px; margin-top:-10px; z-index:1; }
+  .browse-head h2 { font-size:18px; margin:0; flex:1; }
+  .browse-close { background:none; border:0; font-size:26px; line-height:1; cursor:pointer; color:var(--muted); }
+  #browse-note { margin:0 0 12px; }
+  #browse-more { margin-top:8px; }
   .typing::after { content:"▍"; animation:blink 1s steps(2) infinite; }
   @keyframes blink { 50% { opacity:0; } }
 </style>
@@ -188,6 +198,11 @@
         <span>Anthropic API key <input id="claude-key" type="password" autocomplete="off" placeholder="sk-ant-..." style="width:320px"></span>
         <span>Kept only in this browser. Claude runs in Anthropic's cloud: the question and excerpts are sent there.</span>
       </div>
+      <div class="opts">
+        <span>Answers</span>
+        <label><input type="radio" name="answerstyle" value="strict" checked> Strict: only from the news sources</label>
+        <label><input type="radio" name="answerstyle" value="relaxed"> Relaxed: may add what the model already knows, marked in grey</label>
+      </div>
       <div class="muted" id="model-status" style="margin-top:6px"></div>
     </div>
     <label class="f" for="tests">Test questions</label>
@@ -212,6 +227,18 @@
 <div class="wrap" id="view-overview" hidden>
   <div class="key" id="key-overview" style="margin:0 2px 14px"></div>
   <div id="overview" class="grid"></div>
+</div>
+<div id="browse" hidden>
+  <div class="browse-panel" role="dialog" aria-modal="true" aria-labelledby="browse-title">
+    <div class="browse-head">
+      <button class="link" id="browse-back" hidden>← Back</button>
+      <h2 id="browse-title"></h2>
+      <button class="browse-close" id="browse-close" title="Close (Esc)" aria-label="Close">×</button>
+    </div>
+    <div class="muted" id="browse-note"></div>
+    <div id="browse-list"></div>
+    <button class="link" id="browse-more" hidden></button>
+  </div>
 </div>
 <script>
   // =====================================================================
@@ -248,12 +275,24 @@
   // The instructions the model gets with every message. {source} becomes the archive's name.
   const SYSTEM_PROMPT = `You are the research assistant in RAG in a Box, a tool for searching a newsroom's story archive. The archive being searched is: {source}.
 
-Each user message comes with numbered excerpts from news articles that a search engine retrieved for it. Answer using only those excerpts:
+Each user message comes with numbered excerpts from news articles that a search engine retrieved for it.
 - Cite the excerpts you rely on with their numbers in square brackets, like [2] or [1][3].
-- If the excerpts do not contain the answer, reply "Not in the corpus." and then say in one sentence what the excerpts do cover. Do not answer from general knowledge, even if you know the answer.
+{answer_rules}
 - If excerpts disagree, or the answer depends on when an article was written, say so and give the dates.
 - Some archives are OCR scans of old newspapers with scanning errors; read past obvious misspellings.
 - Keep answers short, a few sentences, unless the user asks for more detail.`;
+
+  // The Answers switch in Options picks one of these two sets of rules for {answer_rules}.
+  // Strict (the default): answers come only from the excerpts. The test questions are scored this way.
+  const STRICT_RULES = `- Answer using only the excerpts.
+- If the excerpts do not contain the answer, reply "Not in the corpus." and then say in one sentence what the excerpts do cover. Do not answer from general knowledge, even if you know the answer.`;
+  // Relaxed: the excerpts come first, but the model may add what it learned in training, labelled as such.
+  // The page shows paragraphs that start with RELAXED_LABEL in grey, apart from the sourced answer.
+  const RELAXED_LABEL = "From my training data, not the news sources:";
+  const RELAXED_RULES = `- Answer from the excerpts first, with citations.
+- If the excerpts do not contain the answer, say "That information is not in my news sources" and then say in one sentence what the excerpts do cover.
+- If you know the answer but it is not coming from the excerpts, give it anyway, in a separate paragraph that starts with "${RELAXED_LABEL}". Never put excerpt numbers in that paragraph, and say that it may be out of date, especially for recent events.
+- You may also chat: greet the user, ask what they mean, or suggest related questions the archive could answer.`;
   // =====================================================================
 
   // The order of the source buttons; the first is selected when the page opens.
@@ -348,7 +387,10 @@ Each user message comes with numbered excerpts from news articles that a search 
     $("go").classList.toggle("stop", !typed);
     $("go").title = typed ? "Stop this answer and ask the new question" : "Stop this answer (Esc)";
   }
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && chatBusy) stopChat(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!$("browse").hidden) closeBrowse(); else if (chatBusy) stopChat();
+  });
   // The Options panel starts folded. Its heading opens and closes it; folded, it shows a one-line summary.
   function setOptionsOpen(open) {
     $("options").classList.toggle("open", open);
@@ -357,10 +399,12 @@ Each user message comes with numbered excerpts from news articles that a search 
     $("opts-summary").hidden = open;
     $("opts-toggle").setAttribute("aria-expanded", String(open));
   }
+  const relaxed = () => document.querySelector("input[name=answerstyle]:checked").value === "relaxed";
   function updateOptionsSummary() {
     const sel = $("model").selectedOptions[0];
     const parts = [];
     if (mode === "llm" && sel) parts.push(sel.textContent.split("  (")[0]);
+    if (mode === "llm" && relaxed()) parts.push("relaxed answers");
     parts.push($("retriever").value, `${$("k").value} ${$("k-label").textContent.toLowerCase()}`);
     if ($("category").value || $("tag").value.trim() || $("yfrom").value || $("yto").value) parts.push("filters on");
     $("opts-summary").textContent = parts.join(" · ");
@@ -447,32 +491,33 @@ Each user message comes with numbered excerpts from news articles that a search 
     for (const a of d.results) out.append(articleCard(a));
   }
 
-  // source: which archive the article is from. interactive: chips filter/search the Ask tab.
-  function articleCard(a, source = current, interactive = true) {
+  // source: which archive the article is from. Every category, tag and name on the card is a link
+  // that lists all the articles with it (see browse()).
+  function articleCard(a, source = current) {
     const summary = el("summary", {},
       el("span", { class: "h", text: `${a.rank}. ` }),
       a.gold ? el("span", { class: "gold", text: "✓ " }) : null,
       el("span", { class: "h", text: a.headline }),
-      el("span", { class: "m", text: `  (${a.date}, ${a.newspaper.split(".")[0]}) score ${a.score.toFixed(4)}` }));
+      el("span", { class: "m", text: `  (${a.date}, ${a.newspaper.split(".")[0]})` + (a.score == null ? "" : ` score ${a.score.toFixed(4)}`) }));
     const labels = el("div", { class: "chips" });
     const origin = catOrigin(source);
-    const chip = (cls, text, title, onclick) => interactive
-      ? el("button", { class: "chip " + cls, text, title, onclick })
-      : el("span", { class: "chip plain " + cls, text, title });
+    const chip = (cls, text, title, kind, value) =>
+      el("button", { class: "chip " + cls, text, title, onclick: (e) => { e.preventDefault(); browse(source, kind, value); } });
     if (a.category) labels.append(el("span", { class: "lab", text: "category" }),
       chip(origin, a.category,
-        (origin === "src" ? "Set by the newsroom" : "Assigned by this notebook's topic rules") + (interactive ? ". Click to filter by this category." : "."),
-        () => setFilter("category", a.category)));
+        (origin === "src" ? "Set by the newsroom" : "Assigned by this notebook's topic rules") + ". Click to see every article in this category.",
+        "category", a.category));
     if (a.predicted) {
       const ok = a.predicted === a.category;
       labels.append(el("span", { class: "lab", text: " classifier" }),
-        el("span", { class: "chip plain gen", text: `${a.predicted} ${ok ? "✓" : "✗"}`,
-          title: "Predicted by this notebook's section classifier. " + (ok ? "It agrees with the newsroom's category." : "It guessed a different section from the newsroom's.") }));
+        chip("gen", `${a.predicted} ${ok ? "✓" : "✗"}`,
+          "Predicted by this notebook's section classifier. " + (ok ? "It agrees with the newsroom's category." : "It guessed a different section from the newsroom's.") +
+          " Click to see every article the newsroom put in this category.", "category", a.predicted));
     }
     if (a.papers.length > 1) labels.append(el("span", { class: "chip plain gen", text: `printed in ${a.papers.length} papers`,
       title: "Reprints of this story matched by this notebook's duplicate removal" }));
     const tags = a.tags.length ? el("div", { class: "chips" }, el("span", { class: "lab", text: "tags" }),
-      ...a.tags.map((tg) => chip("src", tg, "Set by the newsroom." + (interactive ? " Click to filter by this tag." : ""), () => setFilter("tag", tg)))) : null;
+      ...a.tags.map((tg) => chip("src", tg, "Set by the newsroom. Click to see every article with this tag.", "tag", tg))) : null;
     const meta = el("div", { class: "meta", text: [a.byline, a.date, a.newspaper, a.id].filter(Boolean).join(" · ") });
     const papers = a.papers.length > 1 ? el("div", { class: "meta", text: "Also printed in: " + a.papers.join("; ") }) : null;
     const link = a.url ? el("div", { class: "meta" }, el("a", { href: a.url, target: "_blank", rel: "noopener", text: "Open the original article" })) : null;
@@ -493,7 +538,7 @@ Each user message comes with numbered excerpts from news articles that a search 
         any = true;
         ents.append(el("div", { class: "chips" }, el("span", { class: "lab", text: group }),
           ...items.map(([name, n]) => chip("gen", n > 1 ? `${name} ×${n}` : name,
-            "Found by this notebook's named-entity tagger (NLTK)." + (interactive ? " Click to search for this name." : ""), () => search(name)))));
+            "Found by this notebook's named-entity tagger (NLTK). Click to see every article that mentions this name.", "mention", name))));
       }
       if (!any) ents.append(el("div", { class: "meta", text: "No named entities found." }));
     });
@@ -795,6 +840,7 @@ Each user message comes with numbered excerpts from news articles that a search 
     text = text.replace(/^\s*\[(?!\d+\])/, "").replace(/(?<!\[\d+)\]\s*$/, "");
     box.replaceChildren(...text.split(/\n{2,}/).map((para) => {
       const p = el("p");
+      if (para.trim().replace(/^\W+/, "").toLowerCase().startsWith(RELAXED_LABEL.toLowerCase().slice(0, 30))) p.className = "general";
       para.split("\n").forEach((line, li) => {
         if (li) p.append(el("br"));
         const parts = line.split(/(\[\d+\])/), isCite = (x) => /^\[\d+\]$/.test(x);
@@ -845,7 +891,7 @@ Each user message comes with numbered excerpts from news articles that a search 
       const found = await resp.json();
       if (!resp.ok) throw new Error(found.error || "The search failed.");
       const articles = found.results;
-      const cards = articles.map((a) => articleCard(a, current, false));
+      const cards = articles.map((a) => articleCard(a, current));
       const pieces = articles.map((a) => excerpt(a.paragraphs, query, CHAT_SETTINGS.excerptWords));
       cards.forEach((card, i) => markExcerpt(card, articles[i].paragraphs, pieces[i].ranges));
       turn.append(el("details", { class: "used" },
@@ -854,11 +900,13 @@ Each user message comes with numbered excerpts from news articles that a search 
       const t = found.test;  // a test question: show its reference answer for checking
       if (t) turn.append(el("div", { class: "note" + (t.answerable ? "" : " warn"), style: "margin-top:8px", text: t.answerable
         ? `Test question ${t.id}. Reference answer: ${t.answer} (correct articles at rank ${t.found_ranks.join(", ") || "none in the top 10"}, marked ✓ above)`
-        : `Test question ${t.id} is unanswerable: the right reply is "Not in the corpus."` }));
+        : `Test question ${t.id} is unanswerable: in Strict mode the right reply is "Not in the corpus."` }));
       who.textContent = `Writing with ${model.name}...`;
       followAnswer();
       const onText = (t) => { answer += t; renderAnswer(box, answer, cards, query); followAnswer(); };
-      const system = SYSTEM_PROMPT.replace("{source}", sources[current].label);
+      const system = SYSTEM_PROMPT.replace("{source}", sources[current].label)
+        .replace("{answer_rules}", relaxed() ? RELAXED_RULES : STRICT_RULES);
+      const style = relaxed() ? "relaxed" : "strict";
       const local = !modelId.startsWith("anthropic|");
       const { messages, dropped } = modelMessages(articles, pieces, system,
         local ? CHAT_SETTINGS.localContextTokens - CHAT_SETTINGS.localMaxTokens : Infinity);
@@ -868,6 +916,7 @@ Each user message comes with numbered excerpts from news articles that a search 
       if (!answer.trim()) throw new Error("The model returned an empty answer.");
       chatMessages.push({ role: "assistant", content: answer });
       who.textContent = `Written by ${model.name} from the articles below (added by this page, not the newsroom).` +
+        (style === "relaxed" ? " Relaxed answers: grey paragraphs come from the model's training, not the news sources." : "") +
         (dropped ? ` The ${dropped === 1 ? "earliest exchange" : dropped + " earliest exchanges"} no longer fit in the model's memory and ${dropped === 1 ? "was" : "were"} left out.` : "");
       followAnswer();
     } catch (e) {
@@ -904,11 +953,67 @@ Each user message comes with numbered excerpts from news articles that a search 
   $("claude-key").value = localStorage.getItem("newsrag-claude-key") || "";
   $("claude-key").addEventListener("change", (e) => localStorage.setItem("newsrag-claude-key", e.target.value.trim()));
 
+  // ---------------------------------------------------------------- browse
+  // Every article with a category or tag, or that mentions a name, in a panel over the page.
+  const browseHistory = [];
+  let browseState = null;
+  const BROWSE_TITLES = { category: (v) => `Category: ${v}`, tag: (v) => `Tag: ${v}`, mention: (v) => `Mentioning “${v}”` };
+  async function browse(source, kind, value, back = false) {
+    if (browseState && !back && !$("browse").hidden) browseHistory.push(browseState);
+    if ($("browse").hidden) browseHistory.length = 0;
+    browseState = { source, kind, value };
+    $("browse").hidden = false;
+    document.body.style.overflow = "hidden";
+    $("browse-back").hidden = !browseHistory.length;
+    $("browse-title").textContent = BROWSE_TITLES[kind](value);
+    $("browse-note").textContent = "Loading...";
+    $("browse-list").replaceChildren();
+    $("browse-more").hidden = true;
+    $("browse").querySelector(".browse-panel").scrollTop = 0;
+    await loadBrowsePage(0);
+  }
+  async function loadBrowsePage(offset) {
+    const { source, kind, value } = browseState;
+    let r, d;
+    try {
+      r = await fetch(API + "/api/browse?" + new URLSearchParams({ source, kind, value, offset }));
+      d = r.headers.get("Content-Type")?.includes("json") ? await r.json() : { error: await r.text() };
+    } catch (e) { d = { error: e.message }; }
+    if (!r?.ok || d.error) {
+      $("browse-note").textContent = "Couldn't load the list: " + (d.error || r.status) +
+        (r?.status === 404 ? ". The notebook's server is older than this page: restart the notebook, then reload." : "");
+      return;
+    }
+    if (browseState.value !== value || browseState.kind !== kind) return;  // another list was opened meanwhile
+    const what = { category: "in this category", tag: "with this tag", mention: "that mention this name" }[kind];
+    $("browse-note").textContent = `${d.count.toLocaleString()} article(s) ${what} in ${sources[source].label}, newest first.` +
+      (kind === "mention" ? " Matched by the exact name in the text, so other people or places with the same name are included." : "");
+    $("browse-list").append(...d.results.map((a) => articleCard(a, source)));
+    const shown = d.offset + d.results.length;
+    $("browse-more").hidden = shown >= d.count;
+    $("browse-more").textContent = `Show ${Math.min(50, d.count - shown)} more (${shown} of ${d.count.toLocaleString()} shown)`;
+    $("browse-more").onclick = () => loadBrowsePage(shown);
+  }
+  function closeBrowse() {
+    $("browse").hidden = true;
+    document.body.style.overflow = "";
+    browseHistory.length = 0;
+    browseState = null;
+  }
+  $("browse-close").addEventListener("click", closeBrowse);
+  $("browse").addEventListener("click", (e) => { if (e.target.id === "browse") closeBrowse(); });  // click outside the panel
+  $("browse-back").addEventListener("click", () => {
+    const prev = browseHistory.pop();
+    if (prev) browse(prev.source, prev.kind, prev.value, true);
+  });
+
   // ---------------------------------------------------------------- overview
-  function bars(items, max, origin = "") {
+  // open(label), if given, makes each label a link.
+  function bars(items, max, origin = "", open = null) {
     const top = max || Math.max(...items.map(([, n]) => n), 1);
     return el("div", {}, ...items.map(([label, n]) => el("div", { class: "hbar" },
-      el("div", { class: "t", text: label, title: label }),
+      open ? el("button", { class: "t link", text: label, title: `See every article in ${label}`, onclick: () => open(label) })
+           : el("div", { class: "t", text: label, title: label }),
       el("div", {}, el("div", { class: "fill " + origin, style: `width:${(100 * n / top).toFixed(1)}%` })),
       el("div", { class: "n", text: typeof n === "number" && n < 1.0001 && n > 0 && !Number.isInteger(n) ? n.toFixed(2) : n }))));
   }
@@ -938,9 +1043,10 @@ Each user message comes with numbered excerpts from news articles that a search 
       if (o.years.length > 1) card.append(el("h3", { text: "Articles per year" }), bars(o.years));
       const fromNewsroom = o.categories_from === "newsroom";
       card.append(el("h3", { text: fromNewsroom ? "Top categories (set by the newsroom)" : "Topics (assigned by this notebook's rules)" }),
-        bars(o.categories.slice(0, 10), 0, fromNewsroom ? "src" : "gen"));
+        bars(o.categories.slice(0, 10), 0, fromNewsroom ? "src" : "gen", (c) => browse(name, "category", c)));
       if (o.tags.length) card.append(el("h3", { text: "Top tags (set by the newsroom)" }),
-        el("div", { class: "chips" }, ...o.tags.slice(0, 20).map(([t, n]) => el("span", { class: "chip plain src", text: `${t} (${n})` }))));
+        el("div", { class: "chips" }, ...o.tags.slice(0, 20).map(([t, n]) => el("button", { class: "chip src", text: `${t} (${n})`,
+          title: "Click to see every article with this tag.", onclick: () => browse(name, "tag", t) }))));
       if (o.distinctive.length) card.append(el("h3", { text: "Most distinctive words (computed by this notebook)" }),
         el("div", { class: "chips" }, ...o.distinctive.map(([w, z]) => el("span", { class: "chip plain gen", text: w, title: `weighted log-odds z = ${z}` }))));
       if (o.retrieval.length) card.append(el("h3", { text: "Retrieval: best setting of each retriever" }),
