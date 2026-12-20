@@ -258,6 +258,11 @@
     claudeModels: [
       { id: "claude-opus-5-5", label: "Claude Opus 5.5", effort: "medium", maxTokens: 16000 },
     ],
+    // Models served by the website this page comes from, through its /api/chat. The local app has none;
+    // the Cloudflare version (cloudflare/hosted.js) sets these to Llama on Cloudflare Workers AI.
+    serverModels: [],
+    serverHost: "",
+    serverContextTokens: 7000,
     defaultModel: "llama3.1:8b",  // the model name picked first, if it's available
     retriever: "bm25",            // the retriever that finds the articles for each answer
     articles: 5,                  // how many articles the model gets for each answer
@@ -271,6 +276,7 @@
     // conversation outgrows it, the oldest exchanges are left out (the page says so).
     localContextTokens: 32768,
   };
+  Object.assign(CHAT_SETTINGS, window.NEWSRAG_SITE?.chat);  // the hosted version's settings, if any
 
   // The instructions the model gets with every message. {source} becomes the archive's name.
   const SYSTEM_PROMPT = `You are the research assistant in RAG in a Box, a tool for searching a newsroom's story archive. The archive being searched is: {source}.
@@ -582,7 +588,7 @@ Each user message comes with numbered excerpts from news articles that a search 
 
   async function loadModels() {
     modelsLoaded = true;
-    $("model-status").textContent = "Looking for language models on this computer...";
+    $("model-status").textContent = CHAT_SETTINGS.localServers.length ? "Looking for language models on this computer..." : "";
     const found = [], status = [];
     await Promise.all(CHAT_SETTINGS.localServers.map(async (srv) => {
       const base = srv.baseUrl.replace(/\/$/, "");
@@ -593,18 +599,21 @@ Each user message comes with numbered excerpts from news articles that a search 
         for (const n of names) found.push({ id: `local|${base}|${n}`, name: n, label: `${n}  (${srv.name}, on this computer)` });
       } catch { status.push(`${srv.name}: not running`); }
     }));
+    for (const m of CHAT_SETTINGS.serverModels)
+      found.push({ id: `server|${m.id}`, name: m.label, label: `${m.label}  (${CHAT_SETTINGS.serverHost || "this website"})` });
     for (const m of CHAT_SETTINGS.claudeModels)
       found.push({ id: `anthropic|${m.id}`, name: m.id, label: `${m.label}  (Anthropic cloud, needs an API key)` });
     models = found;
     // The default model always comes first when it's available; the last model chosen in this
     // browser is used only when it isn't (for example while Ollama is stopped).
     const saved = localStorage.getItem("newsrag-model");
-    const pick = found.find((m) => m.name === CHAT_SETTINGS.defaultModel) || found.find((m) => m.id === saved) ||
+    const pick = found.find((m) => m.name === CHAT_SETTINGS.defaultModel || m.id === "server|" + CHAT_SETTINGS.defaultModel) ||
+      found.find((m) => m.id === saved) ||
       found.find((m) => m.id.startsWith("local|")) || found[0];
     $("model").replaceChildren(...found.map((m) => option(m.id, m.label)));
     if (pick) $("model").value = pick.id;
     const anyLocal = found.some((m) => m.id.startsWith("local|"));
-    $("model-status").textContent = status.sort().join(" · ") + (anyLocal ? "" :
+    $("model-status").textContent = status.sort().join(" · ") + (anyLocal || !CHAT_SETTINGS.localServers.length ? "" :
       ". No local model found: install Ollama from ollama.com, run `ollama pull llama3.1:8b`, then click Refresh list.");
     modelChanged();
   }
@@ -777,6 +786,33 @@ Each user message comes with numbered excerpts from news articles that a search 
     }
   }
 
+  // A model served by the website this page comes from (CHAT_SETTINGS.serverModels), through its /api/chat.
+  // The reply streams as server-sent events: Workers AI's {"response": ...} or OpenAI-style deltas.
+  async function streamServer(model, system, messages, onText, signal) {
+    const resp = await fetch(API + "/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal,
+      body: JSON.stringify({ model, temperature: CHAT_SETTINGS.temperature, max_tokens: CHAT_SETTINGS.localMaxTokens,
+        messages: [{ role: "system", content: system }, ...messages] }) });
+    if (!resp.ok) throw new Error(`The model on ${CHAT_SETTINGS.serverHost || "this website"} answered ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
+    const reader = resp.body.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        const data = line.trim().replace(/^data:\s*/, "");
+        if (!line.trim().startsWith("data:") || data === "[DONE]") continue;
+        const d = JSON.parse(data);
+        if (d.error) throw new Error(d.error);
+        const text = d.response ?? d.choices?.[0]?.delta?.content;
+        if (text) onText(text);
+      }
+    }
+  }
+
   // Ollama's own chat API: unlike its OpenAI-style one, it takes the context size (num_ctx).
   async function streamOllama(base, model, system, messages, onText, signal) {
     // Stopping closes the connection, and Ollama then stops generating.
@@ -907,11 +943,12 @@ Each user message comes with numbered excerpts from news articles that a search 
       const system = SYSTEM_PROMPT.replace("{source}", sources[current].label)
         .replace("{answer_rules}", relaxed() ? RELAXED_RULES : STRICT_RULES);
       const style = relaxed() ? "relaxed" : "strict";
-      const local = !modelId.startsWith("anthropic|");
-      const { messages, dropped } = modelMessages(articles, pieces, system,
-        local ? CHAT_SETTINGS.localContextTokens - CHAT_SETTINGS.localMaxTokens : Infinity);
+      const budget = modelId.startsWith("anthropic|") ? Infinity : (modelId.startsWith("server|")
+        ? CHAT_SETTINGS.serverContextTokens : CHAT_SETTINGS.localContextTokens) - CHAT_SETTINGS.localMaxTokens;
+      const { messages, dropped } = modelMessages(articles, pieces, system, budget);
       box.textContent = "";
       if (modelId.startsWith("anthropic|")) await streamClaude(modelId.split("|")[1], system, messages, onText, signal);
+      else if (modelId.startsWith("server|")) await streamServer(modelId.slice(7), system, messages, onText, signal);
       else { const [, base, ...rest] = modelId.split("|"); await streamLocal(base, rest.join("|"), system, messages, onText, signal); }
       if (!answer.trim()) throw new Error("The model returned an empty answer.");
       chatMessages.push({ role: "assistant", content: answer });

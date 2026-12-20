@@ -1,0 +1,8 @@
+# Cloudflare Pages settings for the hosted version. Deploy with `npx wrangler pages deploy` from this folder.
+name = "rag-in-a-box"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+# Workers AI, for /api/chat (functions/api/chat.js).
+[ai]
+binding = "AI"

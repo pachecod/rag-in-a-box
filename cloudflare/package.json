@@ -1,0 +1,12 @@
+{
+  "name": "rag-in-a-box-cloudflare",
+  "private": true,
+  "description": "The Cloudflare Pages version of RAG in a Box (see README.md).",
+  "scripts": {
+    "build": "cd .. && python cloudflare/build.py",
+    "deploy": "wrangler pages deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}

@@ -10,3 +10,8 @@ data/cache/
 .DS_Store
 .ipynb_checkpoints/
 __pycache__/
+
+# The Cloudflare build holds The NewsHouse articles: never commit it.
+cloudflare/dist/
+cloudflare/.wrangler/
+cloudflare/node_modules/
