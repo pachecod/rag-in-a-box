@@ -65,6 +65,10 @@ Other details:
 
 Open it in a browser and choose a file from `data/corpus/` to read the articles: a headline list with search, and the full text of the selected story.
 
+### `cloudflare/`: the hosted version
+
+A copy of the web page that runs on Cloudflare Pages behind a password, with search in the visitor's browser and the language model on Cloudflare Workers AI. `cloudflare/README.md` explains how it works and how to build and deploy it. Publishing happens from a computer with `npx wrangler pages deploy`; pushing to GitHub does not update the live site.
+
 ## Files
 
 | Path | What it is |
@@ -74,6 +78,7 @@ Open it in a browser and choose a file from `data/corpus/` to read the articles:
 | `web/index.html` | The web page: Search and Overview tabs, and the language model settings |
 | `icons/` | The app icons the page shows |
 | `reader.html` | A simple browser reader for the corpus files |
+| `cloudflare/` | The hosted Cloudflare Pages version and its build and deploy steps (see `cloudflare/README.md`) |
 | `data/raw/american_stories_1925_candidates.jsonl` | On-topic 1925 articles saved by the analysis notebook's fetch step |
 | `data/raw/newshouse_posts.jsonl`, `newshouse_site.json` | Every downloaded NewsHouse post as extracted, plus the site's name, category names and tag names |
 | `data/corpus/<source>.jsonl` | One corpus per file, one article per line: `american_stories_1925` (81 articles) and `newshouse` (3,638) |

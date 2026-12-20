@@ -32,6 +32,8 @@ These steps match the first Mac's setup (macOS, Apple silicon, Homebrew). Skip a
 8. **The NewsHouse corpus.** `data/corpus/newshouse.jsonl` (3,638 articles, about 17 MB) is deliberately not in git. The owner copies it from the other computer by hand. Without it, the notebook runs on the 1925 stories only. `fetch_news.ipynb` can download it again, which takes about an hour.
 9. **Local language model:** `brew install ollama`, then `brew services start ollama` (it starts at login), then `ollama pull llama3.1:8b` (4.9 GB). The web page finds Ollama at `http://127.0.0.1:11434` and picks `llama3.1:8b` by default.
 
+10. **Cloudflare hosted version (optional, only to publish the site):** `brew install node`, then from `cloudflare/` run `npm install` and have the owner run `npx wrangler login` in their own terminal (it opens the browser). The build and deploy steps are in `cloudflare/README.md`. The built site, `cloudflare/dist/`, holds The NewsHouse articles and is never committed, so each computer builds it with `python cloudflare/build.py`.
+
 ## Running it
 
 ```bash
