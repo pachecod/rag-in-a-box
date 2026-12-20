@@ -15,3 +15,6 @@ __pycache__/
 cloudflare/dist/
 cloudflare/.wrangler/
 cloudflare/node_modules/
+
+# PDF exports are local only: never commit them.
+*.pdf
